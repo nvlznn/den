@@ -65,6 +65,15 @@ struct SocialModelsTests {
         #expect(real.count == 64)
     }
 
+    @Test func friendLinkRoundTrip() {
+        let id = SocialID.profileID(forUserRecordName: "_alice")
+        #expect(SocialID.profileID(fromLink: SocialID.friendLink(profileID: id)) == id)
+        #expect(SocialID.profileID(fromLink: "DENAPP://friend/\(id.uppercased())") == id)
+        #expect(SocialID.profileID(fromLink: "https://example.com/friend/\(id)") == nil)
+        #expect(SocialID.profileID(fromLink: "denapp://friend/1234") == nil)
+        #expect(SocialID.profileID(fromLink: "denapp://room/\(id)") == nil)
+    }
+
     // MARK: 公開的時數
 
     @Test func publicStatsSkipManualAndFollowDayBoundary() {

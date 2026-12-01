@@ -1,12 +1,10 @@
 import SwiftUI
-import UIKit
 
 /// 我的社交檔案：分享 ID、改 ID 和名稱、封鎖名單、刪除檔案。
 struct ProfileSheet: View {
     @Environment(SocialStore.self) private var social
     @Environment(\.dismiss) private var dismiss
     @State private var isConfirmingDelete = false
-    @State private var copies = 0
     @State private var error: String?
 
     var body: some View {
@@ -18,18 +16,13 @@ struct ProfileSheet: View {
                     }
 
                     Section {
-                        Button {
-                            UIPasteboard.general.string = "@\(me.handle)"
-                            copies += 1
-                        } label: {
-                            LabeledContent("User ID") {
-                                Text(verbatim: "@\(me.handle)")
-                                Image(systemName: "doc.on.doc")
-                            }
-                            .foregroundStyle(Color.primary)
+                        LabeledContent("User ID") {
+                            Text(verbatim: "@\(me.handle)")
                         }
-                        ShareLink(item: String(localized: "Add me on Den: @\(me.handle)")) {
-                            Label("Share", systemImage: "square.and.arrow.up")
+                        NavigationLink {
+                            QRCodeView(me: me)
+                        } label: {
+                            Label("QR Code", systemImage: "qrcode")
                         }
                     }
 
@@ -57,7 +50,6 @@ struct ProfileSheet: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .sensoryFeedback(.success, trigger: copies)
             .alert("Delete Profile?", isPresented: $isConfirmingDelete) {
                 Button("Delete", role: .destructive) {
                     Task {

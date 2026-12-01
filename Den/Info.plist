@@ -2,6 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.noky.den.friend</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>denapp</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan a friend's QR code to add them.</string>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Den rings an alarm when your countdown ends.</string>
 	<key>SKIncludeConsumableInAppPurchaseHistory</key>

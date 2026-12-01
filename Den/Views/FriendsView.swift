@@ -34,8 +34,21 @@ struct FriendsView: View {
                 .navigationDestination(for: FriendProfile.self) { FriendDetailView(profile: $0) }
                 .sheet(isPresented: $isAdding) { AddFriendSheet() }
                 .sheet(isPresented: $isShowingProfile) { ProfileSheet() }
+                .sheet(item: linkedID) { item in
+                    LinkedPersonSheet(profileID: item.id)
+                }
         }
         .task { await social.load() }
+    }
+
+    /// 有檔案之後才顯示連結帶進來的人；還沒建立的話，建好再跳。
+    private var linkedID: Binding<LinkedID?> {
+        Binding {
+            guard social.phase == .ready, !isShowingProfile, let id = social.linkedProfileID else { return nil }
+            return LinkedID(id: id)
+        } set: {
+            if $0 == nil { social.linkedProfileID = nil }
+        }
     }
 
     @ViewBuilder

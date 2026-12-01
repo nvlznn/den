@@ -41,16 +41,6 @@
         }
       }
     },
-    "Add me on Den: @%@" : {
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Den 加我好友：@%@"
-          }
-        }
-      }
-    },
     "Already taken" : {
       "localizations" : {
         "zh-Hant" : {
@@ -97,6 +87,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已封鎖"
+          }
+        }
+      }
+    },
+    "Camera Unavailable" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法使用相機"
           }
         }
       }
@@ -241,6 +241,16 @@
         }
       }
     },
+    "Not a Den QR Code" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是 Den 的 QR code"
+          }
+        }
+      }
+    },
     "Not allowed" : {
       "localizations" : {
         "zh-Hant" : {
@@ -257,6 +267,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "個人檔案"
+          }
+        }
+      }
+    },
+    "QR Code" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR code"
           }
         }
       }
@@ -331,12 +351,12 @@
         }
       }
     },
-    "Share" : {
+    "Scan" : {
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分享"
+            "value" : "掃描"
           }
         }
       }

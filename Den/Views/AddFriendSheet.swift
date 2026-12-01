@@ -9,7 +9,6 @@ struct AddFriendSheet: View {
     @State private var result: FriendProfile?
     @State private var searched = false
     @State private var isSearching = false
-    @State private var isSending = false
 
     var body: some View {
         NavigationStack {
@@ -33,7 +32,7 @@ struct AddFriendSheet: View {
                         HStack {
                             PersonLabel(person: result)
                             Spacer()
-                            actionButton(for: result)
+                            FriendActionButton(person: result)
                         }
                     }
                 } else if searched {
@@ -57,8 +56,24 @@ struct AddFriendSheet: View {
         }
     }
 
-    @ViewBuilder
-    private func actionButton(for person: FriendProfile) -> some View {
+    private func search() {
+        guard !HandleRules.normalize(query).isEmpty else { return }
+        isSearching = true
+        Task {
+            result = await social.search(handle: query)
+            searched = true
+            isSearching = false
+        }
+    }
+}
+
+/// 搜尋或掃描到的人旁邊的按鈕：已是朋友、已送出、接受、或加好友。
+struct FriendActionButton: View {
+    @Environment(SocialStore.self) private var social
+    let person: FriendProfile
+    @State private var isSending = false
+
+    var body: some View {
         if social.friends.contains(where: { $0.id == person.id }) {
             Text("Friends")
                 .foregroundStyle(.secondary)
@@ -76,16 +91,6 @@ struct AddFriendSheet: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(isSending)
-        }
-    }
-
-    private func search() {
-        guard !HandleRules.normalize(query).isEmpty else { return }
-        isSearching = true
-        Task {
-            result = await social.search(handle: query)
-            searched = true
-            isSearching = false
         }
     }
 }

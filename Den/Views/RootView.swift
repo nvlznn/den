@@ -173,6 +173,12 @@ struct RootView: View {
             }
             mergeDuplicateTags()
         }
+        // 用內建相機掃到朋友的 QR code：切到 Friends 分頁並顯示那個人。
+        .onOpenURL { url in
+            guard let id = SocialID.profileID(fromLink: url.absoluteString) else { return }
+            social.linkedProfileID = id
+            selectedTab = .friends
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
                 controller.sceneBecameActive()

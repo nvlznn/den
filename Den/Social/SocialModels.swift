@@ -81,6 +81,23 @@ enum SocialID {
     static func edgeName(from: String, to: String) -> String {
         "\(from)_\(to)"
     }
+
+    /// QR code 裡的連結。放不會變的檔案 ID，對方改 ID 之後舊的 QR code 還能用。
+    /// 用 iPhone 內建相機掃到也會打開 Den。
+    static let linkScheme = "denapp"
+
+    static func friendLink(profileID: String) -> String {
+        "\(linkScheme)://friend/\(profileID)"
+    }
+
+    /// 從掃到的文字或打開的網址取出檔案 ID；不是 Den 的連結就是 nil。
+    static func profileID(fromLink link: String) -> String? {
+        guard let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme?.lowercased() == linkScheme, url.host() == "friend" else { return nil }
+        let id = url.lastPathComponent.lowercased()
+        guard id.count == 64, id.allSatisfy(\.isHexDigit) else { return nil }
+        return id
+    }
 }
 
 // MARK: - 朋友關係

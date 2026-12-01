@@ -46,6 +46,8 @@ final class SocialStore {
     private(set) var outgoing: Set<String> = []
     private(set) var blocked: [BlockedPerson] = []
     private(set) var isRefreshing = false
+    /// 從 QR code 或連結打開、等著顯示的人（檔案 ID）。Friends 分頁看到就跳出卡片。
+    var linkedProfileID: String?
 
     var pendingCount: Int { requests.count }
 
@@ -257,6 +259,12 @@ final class SocialStore {
               id != me?.id, !blocked.contains(where: { $0.id == id }),
               let profile = try? await profiles(ids: [id]).first else { return nil }
         return profile
+    }
+
+    /// 用檔案 ID 找人（掃 QR code）。是自己或被我封鎖都回傳 nil。
+    func person(id: String) async -> FriendProfile? {
+        guard id != me?.id, !blocked.contains(where: { $0.id == id }) else { return nil }
+        return try? await profiles(ids: [id]).first
     }
 
     /// 送邀請，或接受對方的邀請（兩個動作都是建一條我→他的邊）。
