@@ -109,3 +109,34 @@ World Read 也包含登入者；只有 Creator 可修改自己建立的紀錄。
 `community-schema.ckdb` 是公開類型參考片段。不要拿片段覆蓋容器完整 schema。
 
 來源：[CloudKit 索引](https://developer.apple.com/documentation/cloudkit/inspecting-and-editing-an-icloud-container-s-schema)、[CloudKit 權限及部署](https://developer.apple.com/icloud/cloudkit/designing/)。
+
+## 3. CloudKit：朋友系統
+
+朋友系統全部放在公開資料庫：`Profile`、`Handle`、`FriendEdge`、`Report`。欄位與權限見 `docs/community-schema.ckdb`。
+
+### 建立類型（Development）
+
+1. 手機登入 iCloud，以一般 Den scheme 安裝，打開 **Friends** 分頁建立檔案、加一次好友、檢舉一次，CloudKit 會在 Development 自動建出四個類型和欄位。
+2. 到 [CloudKit Console](https://icloud.developer.apple.com/) → **iCloud.dev.noky.den** → **Development** → Schema → Indexes，加上：
+   - `FriendEdge`：`from` **QUERYABLE**、`to` **QUERYABLE**。沒有這兩個，朋友列表和邀請會一直是空的。
+   - 四個類型都加 `recordName` **QUERYABLE**（Console 刪資料時要用）。
+3. Schema → Security Roles：
+   - `Profile`、`Handle`、`FriendEdge`：World 可讀、Authenticated 可建立、Creator 可寫。
+   - `Report`：Authenticated 可建立、Creator 可寫，**不要**開 World 讀取。
+4. 第二個 Apple ID 的裝置測完整流程（見測試清單）。
+
+### 部署到 Production
+
+送審前：Schema → **Deploy Schema Changes…** → 確認四個類型與 index 都在 → Deploy。沒部署的話，正式版會一直顯示「無法載入」。
+
+### 處理檢舉（每週看一次）
+
+1. Console → **Production** → Records → Public Database → 類型選 `Report` → Query。
+2. 每筆有 `reporter`、`target`（被檢舉的人的檔案 ID）、`reason`。
+3. 要看對方是誰：類型選 `Profile`，用 recordName = `target` 查，看 `handle`、`displayName`。
+4. 違規時：
+   - 刪掉那筆 `Profile`。
+   - 刪掉 `Handle` 裡 recordName = `h_` 加他的 handle 的那筆。
+   - 他的朋友列表裡會自動消失。
+5. 處理完把那筆 `Report` 刪掉。
+

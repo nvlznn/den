@@ -1,0 +1,91 @@
+import SwiftUI
+
+/// 輸入 ID 找人，送出邀請。
+struct AddFriendSheet: View {
+    @Environment(SocialStore.self) private var social
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var query = ""
+    @State private var result: FriendProfile?
+    @State private var searched = false
+    @State private var isSearching = false
+    @State private var isSending = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack(spacing: 2) {
+                        Text(verbatim: "@")
+                            .foregroundStyle(.secondary)
+                        TextField("User ID", text: $query)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.asciiCapable)
+                            .submitLabel(.search)
+                            .onSubmit(search)
+                        if isSearching { ProgressView() }
+                    }
+                }
+
+                if let result {
+                    Section {
+                        HStack {
+                            PersonLabel(person: result)
+                            Spacer()
+                            actionButton(for: result)
+                        }
+                    }
+                } else if searched {
+                    Section {
+                        Text("No user found")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle("Add Friend")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .onChange(of: query) { _, _ in
+                result = nil
+                searched = false
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func actionButton(for person: FriendProfile) -> some View {
+        if social.friends.contains(where: { $0.id == person.id }) {
+            Text("Friends")
+                .foregroundStyle(.secondary)
+        } else if social.outgoing.contains(person.id) {
+            Text("Requested")
+                .foregroundStyle(.secondary)
+        } else {
+            let isRequest = social.requests.contains { $0.id == person.id }
+            Button(isRequest ? "Accept" : "Add") {
+                isSending = true
+                Task {
+                    _ = await social.sendRequest(to: person.id)
+                    isSending = false
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(isSending)
+        }
+    }
+
+    private func search() {
+        guard !HandleRules.normalize(query).isEmpty else { return }
+        isSearching = true
+        Task {
+            result = await social.search(handle: query)
+            searched = true
+            isSearching = false
+        }
+    }
+}

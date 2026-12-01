@@ -8,3 +8,48 @@ DEFINE SCHEMA
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"
     );
+
+    // 朋友系統（公開資料庫）。recordName 規則見 Den/Social/SocialStore.swift。
+    RECORD TYPE Profile (
+        "___recordID" REFERENCE QUERYABLE,
+        handle STRING,
+        displayName STRING,
+        characterID STRING,
+        level INT64,
+        todaySeconds DOUBLE,
+        todayEnds TIMESTAMP,
+        weekSeconds DOUBLE,
+        weekEnds TIMESTAMP,
+        updatedAt TIMESTAMP,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE Handle (
+        "___recordID" REFERENCE QUERYABLE,
+        profileID STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE FriendEdge (
+        "___recordID" REFERENCE QUERYABLE,
+        "from" STRING QUERYABLE,
+        "to" STRING QUERYABLE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    // 檢舉只給開發者在 Console 看，使用者讀不到。
+    RECORD TYPE Report (
+        "___recordID" REFERENCE QUERYABLE,
+        reporter STRING,
+        target STRING,
+        reason STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud"
+    );
+

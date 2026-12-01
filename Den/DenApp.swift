@@ -9,6 +9,7 @@ struct DenApp: App {
     @State private var controller = FocusController(timer: FocusTimer())
     @State private var eggStore = EggStore()
     @State private var community = CommunityFocusStore()
+    @State private var social = SocialStore()
     @State private var cloudSync: CloudSyncMonitor
 
     private let modelContainer: ModelContainer
@@ -31,6 +32,7 @@ struct DenApp: App {
                 .environment(cloudSync)
                 .environment(eggStore)
                 .environment(community)
+                .environment(social)
         }
         .modelContainer(modelContainer)
     }

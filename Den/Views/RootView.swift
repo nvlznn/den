@@ -3,8 +3,12 @@ import StoreKit
 import SwiftData
 import SwiftUI
 
-/// 最外層：兩個分頁，加上不管在哪個分頁都要處理的計時事件。
+/// 最外層的分頁，加上不管在哪個分頁都要處理的計時事件。
 struct RootView: View {
+    enum Tab: Hashable {
+        case focus, friends, records, statistics, settings
+    }
+
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.requestReview) private var requestReview
@@ -13,6 +17,8 @@ struct RootView: View {
 
     @Environment(EggStore.self) private var store
     @Environment(CommunityFocusStore.self) private var community
+    @Environment(SocialStore.self) private var social
+    @AppStorage(DayBoundary.key, store: DayBoundary.store) private var dayStartHour = DayBoundary.defaultHour
     @Query private var sessions: [FocusSession]
     @Query private var purchases: [EggPurchase]
     @Query(sort: [SortDescriptor(\CharacterLibrary.createdAt), SortDescriptor(\CharacterLibrary.id)]) private var libraries: [CharacterLibrary]
@@ -26,7 +32,7 @@ struct RootView: View {
     @State private var eggPhase = EggWaitingView.Phase.waiting
     @State private var eggTarget: CGRect?
     @State private var eggWaitEnded = false
-    @State private var selectedTab = 0
+    @State private var selectedTab = Tab.focus
     @AppStorage("onboardingGuidePending") private var guidePending = false
 
     @AppStorage("selectedTagID") private var selectedTagID = ""
@@ -48,13 +54,16 @@ struct RootView: View {
                 } else {
                     TabView(selection: $selectedTab) {
                         HomeView()
-                            .tabItem { Label("Focus", systemImage: "hourglass") }.tag(0)
+                            .tabItem { Label("Focus", systemImage: "hourglass") }.tag(Tab.focus)
+                        FriendsView()
+                            .tabItem { Label("Friends", systemImage: "person.2") }.tag(Tab.friends)
+                            .badge(social.pendingCount)
                         RecordsView()
-                            .tabItem { Label("Records", systemImage: "book.closed") }.tag(1)
+                            .tabItem { Label("Records", systemImage: "book.closed") }.tag(Tab.records)
                         StatisticsView()
-                            .tabItem { Label("Statistics", systemImage: "chart.pie") }.tag(2)
+                            .tabItem { Label("Statistics", systemImage: "chart.pie") }.tag(Tab.statistics)
                         SettingsView()
-                            .tabItem { Label("Settings", systemImage: "gearshape") }.tag(3)
+                            .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
                     }
                 }
             }
@@ -116,10 +125,19 @@ struct RootView: View {
             await store.retryUnfinished(context: modelContext)
         }
         .task(id: contributionInput) {
-            guard cloudSync.isReady, scenePhase == .active, selectedTab != 3 || controller.timer.isRunning else { return }
+            guard cloudSync.isReady, scenePhase == .active, selectedTab != .settings || controller.timer.isRunning else { return }
             // Debounce edits/sync bursts; no request every timer tick.
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
             await community.refresh(context: modelContext)
+        }
+        // 朋友看到的今天、本週、等級、角色。紀錄、角色或換日時間變了就上傳（一樣的不會重傳）。
+        .task(id: socialInput) {
+            guard social.phase == .ready, scenePhase == .active else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            await social.publishStats(
+                SocialSnapshot.stats(sessions: sessions, boundary: DayBoundary(hour: dayStartHour)),
+                characterID: SocialSnapshot.characterID(libraries: libraries, selected: characterID)
+            )
         }
         // 等慶祝畫面收完再問，太早會被正在關的畫面擋掉。
         .task(id: controller.pendingReview) {
@@ -159,6 +177,10 @@ struct RootView: View {
             if phase == .active {
                 controller.sceneBecameActive()
                 mergeDuplicateTags()
+                // 建過社交檔案的人才連線，順便更新 Friends 分頁上的邀請數。
+                if social.hasProfileFlag || social.phase == .ready {
+                    Task { await social.load() }
+                }
             }
         }
         // iCloud 同步進來新資料時
@@ -200,8 +222,14 @@ struct RootView: View {
             + purchases.map { "\($0.id):\($0.transactionID):\($0.state):\($0.revoked)" }.sorted()
     }
 
+    private var socialInput: [String] {
+        [String(describing: social.phase), String(describing: scenePhase), characterID, String(dayStartHour)]
+            + libraries.map { $0.payload.base64EncodedString() }
+            + sessions.map { "\($0.startedAt.timeIntervalSinceReferenceDate):\($0.duration):\($0.isManual)" }
+    }
+
     private var contributionInput: [String] {
-        [String(cloudSync.isReady), String(describing: scenePhase), String(selectedTab), String(controller.timer.isRunning)] + sessions.compactMap(\.contributionKey).sorted()
+        [String(cloudSync.isReady), String(describing: scenePhase), String(describing: selectedTab), String(controller.timer.isRunning)] + sessions.compactMap(\.contributionKey).sorted()
     }
 
     /// 同名標籤合併後，如果目前選的是被合併掉的那個，改選留下來的。
