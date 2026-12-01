@@ -15,14 +15,17 @@ struct RoomsView: View {
             content
                 .navigationTitle("Rooms")
                 .toolbar {
+                    OfflineToolbarItem()
                     if social.phase == .ready {
-                        Menu {
-                            Button("Create Room", systemImage: "plus") { isCreating = true }
-                            Button("Scan QR Code", systemImage: "qrcode.viewfinder") { isScanning = true }
-                        } label: {
-                            Image(systemName: "plus")
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Menu {
+                                Button("Create Room", systemImage: "plus") { isCreating = true }
+                                Button("Scan QR Code", systemImage: "qrcode.viewfinder") { isScanning = true }
+                            } label: {
+                                Image(systemName: "plus")
+                            }
+                            .accessibilityLabel("Add Room")
                         }
-                        .accessibilityLabel("Add Room")
                     }
                 }
                 .navigationDestination(for: String.self) { RoomView(roomID: $0) }
@@ -397,12 +400,15 @@ struct RoomView: View {
                 }
                 .navigationTitle(room.name)
                 .toolbar {
-                    Button {
-                        isShowingInfo = true
-                    } label: {
-                        Image(systemName: "info.circle")
+                    OfflineToolbarItem()
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            isShowingInfo = true
+                        } label: {
+                            Image(systemName: "info.circle")
+                        }
+                        .accessibilityLabel("Room Info")
                     }
-                    .accessibilityLabel("Room Info")
                 }
                 .sheet(isPresented: $isShowingInfo) {
                     RoomInfoSheet(roomID: roomID)
@@ -469,9 +475,12 @@ struct RoomFocusPage: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(room.name)
-                .font(.headline)
-                .lineLimit(1)
+            HStack(spacing: 6) {
+                Text(room.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                OfflineIcon()
+            }
             RoomScreenView(members: room.screenMembers(myID: social.me?.id, local: session))
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 TimelineView(.periodic(from: .now, by: 1)) { context in

@@ -423,5 +423,6 @@ private struct TagPopoverList: View {
     HomeView()
         .environment(FocusController(timer: FocusTimer(defaults: UserDefaults(suiteName: "preview")!)))
         .environment(RoomStore(social: SocialStore()))
+        .environment(NetworkMonitor())
         .modelContainer(for: [FocusSession.self, FocusTag.self], inMemory: true)
 }

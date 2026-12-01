@@ -521,6 +521,16 @@
         }
       }
     },
+    "Offline" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有網路"
+          }
+        }
+      }
+    },
     "Owner" : {
       "localizations" : {
         "zh-Hant" : {

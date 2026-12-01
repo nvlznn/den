@@ -11,6 +11,7 @@ struct DenApp: App {
     @State private var community = CommunityFocusStore()
     @State private var social: SocialStore
     @State private var rooms: RoomStore
+    @State private var network = NetworkMonitor()
     @State private var cloudSync: CloudSyncMonitor
 
     private let modelContainer: ModelContainer
@@ -48,6 +49,7 @@ struct DenApp: App {
                 .environment(community)
                 .environment(social)
                 .environment(rooms)
+                .environment(network)
         }
         .modelContainer(modelContainer)
     }

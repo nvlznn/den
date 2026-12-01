@@ -45,6 +45,7 @@ struct AddFriendSheet: View {
             .navigationTitle("Add Friend")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                OfflineToolbarItem()
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                 }

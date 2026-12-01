@@ -12,6 +12,7 @@ struct FriendsView: View {
             content
                 .navigationTitle("Friends")
                 .toolbar {
+                    OfflineToolbarItem()
                     if social.phase == .ready {
                         ToolbarItem(placement: .topBarLeading) {
                             Button {
