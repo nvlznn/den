@@ -73,14 +73,17 @@ struct RoomScreenView: View {
         var labels: [(text: [String], center: CGPoint)] = []
         for (index, member) in members.prefix(RoomRules.maxMembers).enumerated() {
             let character = PetSprites.character(id: member.characterID)
-            let (sprite, origin, extras) = frame(for: member, character: character, index: index, date: date)
+            let (sprite, origin, showsDots) = frame(for: member, character: character, index: index, date: date)
             grid.stamp(sprite, at: origin)
-            for (mark, point) in extras { grid.stamp(mark, at: point) }
 
             // ID 寫在頭上，用比 LCD 格子小一半的像素畫，不對齊格子。
             let text = PixelText.render(member.handle, maxCharacters: 8)
             let top = origin.y + RoomSprites.topRow(of: sprite)
             labels.append((text, CGPoint(x: (CGFloat(origin.x) + 8) * cell, y: CGFloat(top - 2) * cell)))
+            // 暫停時頭的右上方冒「…」，也用小像素，才不會撞到名字。
+            if showsDots {
+                labels.append((RoomSprites.dots(at: date), CGPoint(x: (CGFloat(origin.x) + 15) * cell, y: CGFloat(top + 2) * cell)))
+            }
         }
 
         let gap = max(0.5, cell * 0.1)
@@ -112,13 +115,13 @@ struct RoomScreenView: View {
         graphics.fill(names, with: .color(LCDPalette.pixelOn))
     }
 
-    /// 這一刻要畫的影格、位置，以及頭上的「…」或 z。
+    /// 這一刻要畫的影格、位置，以及要不要冒「…」。
     private func frame(
         for member: RoomScreenMember,
         character: PetCharacter,
         index: Int,
         date: Date
-    ) -> ([String], PixelPoint, [([String], PixelPoint)]) {
+    ) -> ([String], PixelPoint, Bool) {
         // 每個人錯開一點，動作才不會整齊劃一。
         let phase = Double(index) * 0.37
         let tick = Int(((date.timeIntervalSinceReferenceDate + phase) / PetState.frameInterval).rounded(.down))
@@ -130,23 +133,21 @@ struct RoomScreenView: View {
             let y = from.y + Int((Double(to.y - from.y) * progress).rounded())
             let step = Int((date.timeIntervalSinceReferenceDate / 0.25).rounded(.down)) % 2
             let frames = RoomSprites.walk(character)
-            return (frames[step], PixelPoint(x: from.x, y: y - (step == 0 ? 1 : 0)), [])
+            return (frames[step], PixelPoint(x: from.x, y: y - (step == 0 ? 1 : 0)), false)
         }
 
         let zone = RoomLayout.zone(for: member.pose)
         let origin = RoomLayout.origin(index: index, zone: zone)
         switch member.pose {
         case .studying:
-            return (tick % 2 == 0 ? character.study1 : character.study2, origin, [])
+            return (tick % 2 == 0 ? character.study1 : character.study2, origin, false)
         case .paused:
             let frames = RoomSprites.rest(character)
             // 每 9 格眨一次眼，頭上的「…」一直冒。
-            let sprite = tick % 9 == 4 ? frames[1] : frames[0]
-            let dots = PixelPoint(x: origin.x + 11, y: origin.y + RoomSprites.topRow(of: sprite) - 3)
-            return (sprite, origin, [(RoomSprites.dots(at: date), dots)])
+            return (tick % 9 == 4 ? frames[1] : frames[0], origin, true)
         case .away:
             let pose = character.frame(for: .idle, at: date.addingTimeInterval(phase), happySince: nil)
-            return (pose.sprite, PixelPoint(x: origin.x, y: origin.y + pose.offsetY), [])
+            return (pose.sprite, PixelPoint(x: origin.x, y: origin.y + pose.offsetY), false)
         }
     }
 }
