@@ -33,6 +33,18 @@ struct RoomModelsTests {
         #expect(RoomConfig.current(of: []) == nil)
     }
 
+    @Test func successorIsTheNewOwnersNextVersion() {
+        #expect(config(1, creator: "a", owner: "a").successorRecordName == nil)
+        #expect(config(1, creator: "a", owner: "b").successorRecordName == "\(room)_v2_b")
+        #expect(config(2, creator: "b", owner: "b").recordName == "\(room)_v2_b")
+    }
+
+    @Test func ownerSyncOnlyAddsMembers() {
+        let current = config(1, creator: "a", owner: "a", members: ["a", "b"], banned: ["x"])
+        // 這次查詢漏掉 b、多看到 c 和被踢的 x：b 留著，c 加進來，x 不加。
+        #expect(current.addingMembers(["a", "c", "x"]).members == ["a", "b", "c"])
+    }
+
     @Test func membersNeedListOrCurrentCode() {
         let current = config(1, creator: "a", owner: "a", code: "newcode1", members: ["b"], banned: ["d"])
         let entries = [

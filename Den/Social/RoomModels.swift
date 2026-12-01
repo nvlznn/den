@@ -77,6 +77,25 @@ struct RoomConfig: Hashable, Sendable {
         "\(roomID)_v\(version)_\(creatorID)"
     }
 
+    var recordName: String { Self.recordName(roomID: roomID, version: version, creatorID: creatorID) }
+
+    /// 轉讓之後，新房主會寫的下一版的紀錄名稱（固定的，可以直接用 ID 讀，不用查詢）。沒轉讓就是 nil。
+    var successorRecordName: String? {
+        guard ownerID != creatorID else { return nil }
+        return Self.recordName(roomID: roomID, version: version + 1, creatorID: ownerID)
+    }
+
+    /// 房主同步名單：只加人、不刪人。查詢有延遲，這次沒查到的人不代表離開了；刪人只能靠「移除」。
+    func addingMembers(_ ids: [String]) -> RoomConfig {
+        var copy = self
+        for id in ids where !copy.members.contains(id) && !copy.banned.contains(id) { copy.members.append(id) }
+        return copy
+    }
+
+    static func memberRecordName(roomID: String, profileID: String) -> String {
+        "\(roomID)_\(profileID)"
+    }
+
     /// 從所有版本裡找出真的那一筆：第 1 版由誰建都算（房間 ID 是隨機的，猜不到）；
     /// 之後每一版都必須由上一版指定的房主寫，而且上一版真的轉讓了（房主不是自己）。
     static func current(of configs: [RoomConfig]) -> RoomConfig? {

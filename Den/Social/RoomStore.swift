@@ -71,102 +71,191 @@ final class RoomStore {
 
     private var myID: String? { social.me?.id }
 
+    // MARK: 我加入的房間
+
+    /// 我加入的房間：房間 ID → 最後知道的設定紀錄名稱。存在 iCloud key-value，跨裝置同步。
+    /// CloudKit 的查詢有延遲（剛寫的要過一陣子才查得到），用 ID 直接讀才即時，所以房間清單不能只靠查詢。
+    private static let mineKey = "rooms.mine"
+
+    private var mine: [String: String] {
+        get { cloud.dictionary(forKey: Self.mineKey) as? [String: String] ?? [:] }
+        set {
+            cloud.set(newValue, forKey: Self.mineKey)
+            cloud.synchronize()
+        }
+    }
+
+    private func remember(_ config: RoomConfig) {
+        guard mine[config.roomID] != config.recordName else { return }
+        mine[config.roomID] = config.recordName
+    }
+
+    private func forget(_ roomID: String) {
+        guard mine[roomID] != nil else { return }
+        mine[roomID] = nil
+    }
+
+    /// 讀一個房間的結果。只有「確定」不在房間裡才是 gone；網路錯誤或查詢還沒跟上是 unavailable，畫面保持原樣。
+    private enum Loaded {
+        case room(Room)
+        case gone
+        case unavailable
+    }
+
     // MARK: 載入
 
-    /// 重抓我所有的房間和邀請。
+    /// 重抓我所有的房間和邀請。讀不到的房間保留上次的樣子，不會從清單消失。
     func load() async {
         #if DEBUG
         if isPreview { return }
         #endif
         guard let myID else { return }
-        do {
-            let mine = try await social.query("RoomMember", NSPredicate(format: "profileID == %@", myID))
-                .filter { social.creatorProfileID(of: $0) == myID }
-                .compactMap { $0["roomID"] as? String }
-            var loaded: [Room] = []
-            for roomID in Set(mine) {
-                if let room = try await loadRoom(roomID) { loaded.append(room) }
+        // 查詢用來發現別台裝置加入的房間；查不到沒關係，記住的房間照樣讀。
+        let found = (try? await social.query("RoomMember", NSPredicate(format: "profileID == %@", myID)))?
+            .filter { social.creatorProfileID(of: $0) == myID }
+            .compactMap { $0["roomID"] as? String } ?? []
+        var updated = rooms
+        for roomID in Set(mine.keys).union(found) {
+            switch await loadRoom(roomID) {
+            case .room(let room):
+                updated.removeAll { $0.id == roomID }
+                updated.append(room)
+            case .gone:
+                updated.removeAll { $0.id == roomID }
+                forget(roomID)
+            case .unavailable:
+                break
             }
-            rooms = loaded.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            invites = try await loadInvites()
-            isLoaded = true
-        } catch {
-            isLoaded = true // 保留上次的列表。
         }
+        rooms = updated.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        if let found = try? await loadInvites() { invites = found }
+        isLoaded = true
     }
 
-    /// 重抓一個房間（房間畫面每 10 秒呼叫）。
+    /// 重抓一個房間（房間畫面每 10 秒呼叫）。讀不到就保持原樣。
     func reload(_ roomID: String) async {
         #if DEBUG
         if isPreview { return }
         #endif
-        guard let room = try? await loadRoom(roomID) else {
-            if isLoaded { rooms.removeAll { $0.id == roomID } }
-            return
-        }
-        if let index = rooms.firstIndex(where: { $0.id == roomID }) {
-            rooms[index] = room
-        } else {
-            rooms.append(room)
-        }
-    }
-
-    /// 抓設定、成員和成員的檔案。房間被刪、或我已經不是成員，就清掉我的成員記錄並回傳 nil。
-    /// 我是房主時順便做房主的工作：接手新的設定版本、把目前成員寫進名單。
-    private func loadRoom(_ roomID: String) async throws -> Room? {
-        guard let myID else { return nil }
-        guard var config = try await currentConfig(roomID) else { return nil }
-        let entries = try await memberEntries(roomID)
-        let valid = RoomMembership.members(config: config, entries: entries)
-
-        guard !config.deleted, valid.contains(where: { $0.profileID == myID }) else {
-            if entries.contains(where: { $0.profileID == myID }) { await deleteMyEntry(roomID) }
-            return nil
-        }
-
-        if config.ownerID == myID {
-            let validIDs = valid.map(\.profileID)
-            var updated = config
-            if config.creatorID != myID {
-                // 剛被轉讓：寫一筆自己的新版本，之後由我管理。
-                updated.version += 1
-                updated.creatorID = myID
+        switch await loadRoom(roomID) {
+        case .room(let room):
+            if let index = rooms.firstIndex(where: { $0.id == roomID }) {
+                rooms[index] = room
+            } else {
+                rooms.append(room)
             }
-            updated.members = validIDs
-            if updated != config {
-                try? await saveConfig(updated)
-                config = updated
+        case .gone:
+            rooms.removeAll { $0.id == roomID }
+            forget(roomID)
+        case .unavailable:
+            break
+        }
+    }
+
+    /// 用 ID 直接讀：我的成員紀錄、房間設定（順著轉讓往下）、名單上每個人。查詢只拿來補新加入的人。
+    /// 我是房主時順便：接手新的設定版本、把新成員加進名單（只加不刪）。
+    private func loadRoom(_ roomID: String) async -> Loaded {
+        guard let myID else { return .unavailable }
+        do {
+            // 我自己的成員紀錄不見了：在別台離開、或被清掉了。
+            guard try await social.fetch(CKRecord.ID(recordName: RoomConfig.memberRecordName(roomID: roomID, profileID: myID))) != nil else {
+                return .gone
+            }
+            guard var config = try await resolveConfig(roomID) else { return .unavailable }
+            remember(config)
+            if config.deleted || config.banned.contains(myID) {
+                await deleteMyEntry(roomID)
+                return .gone
+            }
+
+            let known = Set(config.members + (rooms.first { $0.id == roomID }?.members.map(\.id) ?? []) + [myID])
+            var entries = try await memberEntries(roomID, ids: known)
+            // 查詢補上剛掃 QR code 加入、還不在名單上的人；查不到就算了。
+            for entry in (try? await queriedEntries(roomID)) ?? [] where !entries.contains(where: { $0.profileID == entry.profileID }) {
+                entries.append(entry)
+            }
+            let valid = RoomMembership.members(config: config, entries: entries)
+            // 加入碼換掉、我又不在名單上，或房間已滿：我不算成員。
+            guard valid.contains(where: { $0.profileID == myID }) else { return .gone }
+
+            if config.ownerID == myID {
+                var updated = config.addingMembers(valid.map(\.profileID))
+                if config.creatorID != myID {
+                    // 剛被轉讓：寫一筆自己的新版本，之後由我管理。
+                    updated.version += 1
+                    updated.creatorID = myID
+                }
+                if updated != config, (try? await saveConfig(updated)) != nil {
+                    config = updated
+                    remember(config)
+                }
+            }
+
+            let profiles = try await social.profiles(ids: Set(valid.map(\.profileID)))
+            let byID = Dictionary(profiles.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            return .room(Room(config: config, members: valid.compactMap { byID[$0.profileID] }))
+        } catch {
+            return .unavailable
+        }
+    }
+
+    /// 目前的房間設定。記得紀錄名稱就用 ID 讀；不記得（別台加入的、剛掃 QR code）才用查詢找第一筆。
+    /// 轉讓過的話，下一版的名稱是固定的，一路用 ID 讀下去。
+    private func resolveConfig(_ roomID: String) async throws -> RoomConfig? {
+        var config: RoomConfig?
+        if let name = mine[roomID], let record = try await social.fetch(CKRecord.ID(recordName: name)) {
+            config = self.config(from: record)
+        }
+        if config == nil {
+            let records = try await social.query("RoomConfig", NSPredicate(format: "roomID == %@", roomID))
+            config = RoomConfig.current(of: records.compactMap(self.config(from:)))
+        }
+        while let current = config, let next = current.successorRecordName,
+              let record = try await social.fetch(CKRecord.ID(recordName: next)),
+              let successor = self.config(from: record), successor.creatorID == current.ownerID {
+            config = successor
+        }
+        return config
+    }
+
+    /// 用 ID 讀這些人在這個房間的成員紀錄。
+    private func memberEntries(_ roomID: String, ids: Set<String>) async throws -> [RoomMemberEntry] {
+        let names = ids.map { CKRecord.ID(recordName: RoomConfig.memberRecordName(roomID: roomID, profileID: $0)) }
+        guard !names.isEmpty else { return [] }
+        var entries: [RoomMemberEntry] = []
+        for (_, result) in try await social.database.records(for: names) {
+            switch result {
+            case .success(let record):
+                if let entry = entry(from: record, roomID: roomID) { entries.append(entry) }
+            case .failure(let error as CKError) where error.code == .unknownItem:
+                continue
+            case .failure(let error):
+                throw error
             }
         }
-
-        let profiles = try await social.profiles(ids: Set(valid.map(\.profileID)))
-        let byID = Dictionary(profiles.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return Room(config: config, members: valid.compactMap { byID[$0.profileID] })
+        return entries
     }
 
-    private func currentConfig(_ roomID: String) async throws -> RoomConfig? {
-        let records = try await social.query("RoomConfig", NSPredicate(format: "roomID == %@", roomID))
-        return RoomConfig.current(of: records.compactMap(config(from:)))
+    private func queriedEntries(_ roomID: String) async throws -> [RoomMemberEntry] {
+        try await social.query("RoomMember", NSPredicate(format: "roomID == %@", roomID)).compactMap { entry(from: $0, roomID: roomID) }
     }
 
-    private func memberEntries(_ roomID: String) async throws -> [RoomMemberEntry] {
-        try await social.query("RoomMember", NSPredicate(format: "roomID == %@", roomID)).compactMap { record in
-            guard let profileID = record["profileID"] as? String,
-                  social.creatorProfileID(of: record) == profileID else { return nil }
-            return RoomMemberEntry(
-                roomID: roomID,
-                profileID: profileID,
-                joinCode: record["joinCode"] as? String ?? "",
-                joinedAt: record["joinedAt"] as? Date ?? record.creationDate ?? .distantFuture
-            )
-        }
+    private func entry(from record: CKRecord, roomID: String) -> RoomMemberEntry? {
+        guard let profileID = record["profileID"] as? String,
+              social.creatorProfileID(of: record) == profileID else { return nil }
+        return RoomMemberEntry(
+            roomID: roomID,
+            profileID: profileID,
+            joinCode: record["joinCode"] as? String ?? "",
+            joinedAt: record["joinedAt"] as? Date ?? record.creationDate ?? .distantFuture
+        )
     }
 
     /// 只認目前房主送的邀請。
     private func loadInvites() async throws -> [Invite] {
         guard let myID else { return [] }
         let dismissed = Set(cloud.array(forKey: Self.dismissedKey) as? [String] ?? [])
-        let joined = Set(rooms.map(\.id))
+        let joined = Set(rooms.map(\.id)).union(mine.keys)
         var found: [Invite] = []
         for record in try await social.query("RoomInvite", NSPredicate(format: "to == %@", myID)) {
             let id = record.recordID.recordName
@@ -174,9 +263,9 @@ final class RoomStore {
                   let roomID = record["roomID"] as? String, !joined.contains(roomID),
                   let from = record["from"] as? String, social.creatorProfileID(of: record) == from,
                   !social.blocked.contains(where: { $0.id == from }),
-                  let config = try await currentConfig(roomID), !config.deleted, config.ownerID == from,
+                  let config = try await resolveConfig(roomID), !config.deleted, config.ownerID == from,
                   !config.banned.contains(myID) else { continue }
-            let entries = try await memberEntries(roomID)
+            let entries = try await memberEntries(roomID, ids: Set(config.members))
             let count = RoomMembership.members(config: config, entries: entries).count
             let sender = try await social.profiles(ids: [from]).first
             found.append(Invite(id: id, roomID: roomID, roomName: config.name, from: sender, memberCount: count))
@@ -186,15 +275,18 @@ final class RoomStore {
 
     /// 掃到 QR code 時顯示的房間摘要（還沒加入）。
     func preview(_ link: RoomLink) async -> (name: String, memberCount: Int)? {
-        guard let config = try? await currentConfig(link.roomID), !config.deleted else { return nil }
-        let entries = (try? await memberEntries(link.roomID)) ?? []
+        guard let config = try? await resolveConfig(link.roomID), !config.deleted else { return nil }
+        var entries = (try? await memberEntries(link.roomID, ids: Set(config.members))) ?? []
+        for entry in (try? await queriedEntries(link.roomID)) ?? [] where !entries.contains(where: { $0.profileID == entry.profileID }) {
+            entries.append(entry)
+        }
         return (config.name, RoomMembership.members(config: config, entries: entries).count)
     }
 
     // MARK: 開房、加入、離開
 
     func createRoom(name rawName: String, description rawDescription: String) async throws(JoinError) -> Room {
-        guard let myID else { throw .failed }
+        guard let myID, let me = social.me else { throw .failed }
         guard rooms.count < RoomRules.maxRooms else { throw .tooManyRooms }
         let name = HandleRules.cleanName(rawName)
         let description = rawDescription.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -209,29 +301,41 @@ final class RoomStore {
         } catch {
             throw .failed
         }
-        await reload(config.roomID)
-        guard let room = rooms.first(where: { $0.id == config.roomID }) else { throw .failed }
+        // 剛存的東西查詢還查不到，直接用手上的資料顯示。
+        remember(config)
+        let room = Room(config: config, members: [me])
+        rooms.append(room)
         return room
     }
 
     func join(_ link: RoomLink) async throws(JoinError) {
-        guard let myID else { throw .failed }
+        guard let myID, let me = social.me else { throw .failed }
         if rooms.contains(where: { $0.id == link.roomID }) { return }
         guard rooms.count < RoomRules.maxRooms else { throw .tooManyRooms }
+        let config: RoomConfig
         do {
-            guard let config = try await currentConfig(link.roomID), !config.deleted else { throw JoinError.notFound }
-            guard !config.banned.contains(myID),
-                  config.joinCode == link.joinCode || config.members.contains(myID) else { throw JoinError.notAllowed }
-            let entries = try await memberEntries(link.roomID)
-            guard RoomMembership.members(config: config, entries: entries).count < RoomRules.maxMembers else { throw JoinError.full }
+            guard let found = try await resolveConfig(link.roomID), !found.deleted else { throw JoinError.notFound }
+            guard !found.banned.contains(myID),
+                  found.joinCode == link.joinCode || found.members.contains(myID) else { throw JoinError.notAllowed }
+            var entries = try await memberEntries(link.roomID, ids: Set(found.members))
+            for entry in (try? await queriedEntries(link.roomID)) ?? [] where !entries.contains(where: { $0.profileID == entry.profileID }) {
+                entries.append(entry)
+            }
+            guard RoomMembership.members(config: found, entries: entries).count < RoomRules.maxMembers else { throw JoinError.full }
             try await saveMyEntry(roomID: link.roomID, joinCode: link.joinCode)
+            config = found
         } catch let error as JoinError {
             throw error
         } catch {
             throw .failed
         }
-        await reload(link.roomID)
+        remember(config)
         invites.removeAll { $0.roomID == link.roomID }
+        // 先用手上的資料放進清單，再補上其他成員。
+        if !rooms.contains(where: { $0.id == link.roomID }) {
+            rooms.append(Room(config: config, members: [me]))
+        }
+        await reload(link.roomID)
     }
 
     /// 接受邀請：房主邀請時已經把我寫進名單，不需要加入碼。
@@ -250,6 +354,7 @@ final class RoomStore {
     /// 一般成員離開。房主要先刪房間或轉讓。
     func leave(_ room: Room) async {
         await deleteMyEntry(room.id)
+        forget(room.id)
         rooms.removeAll { $0.id == room.id }
     }
 
@@ -278,14 +383,14 @@ final class RoomStore {
         config.members.removeAll { $0 == memberID }
         if !config.banned.contains(memberID) { config.banned.append(memberID) }
         guard await ownerSave(config) else { return false }
-        await reload(room.id)
+        if let index = rooms.firstIndex(where: { $0.id == room.id }) { rooms[index].members.removeAll { $0.id == memberID } }
         return true
     }
 
     /// 換新的加入碼。現在的成員都已經在名單上，不受影響；舊的 QR code 失效。
     func resetQRCode(_ room: Room) async -> Bool {
         var config = room.config
-        config.members = room.members.map(\.id)
+        config = config.addingMembers(room.members.map(\.id))
         config.joinCode = RoomRules.newJoinCode()
         guard await ownerSave(config) else { return false }
         await reload(room.id)
@@ -377,7 +482,7 @@ final class RoomStore {
 
     private func saveMyEntry(roomID: String, joinCode: String) async throws {
         guard let myID else { return }
-        let record = CKRecord(recordType: "RoomMember", recordID: CKRecord.ID(recordName: "\(roomID)_\(myID)"))
+        let record = CKRecord(recordType: "RoomMember", recordID: CKRecord.ID(recordName: RoomConfig.memberRecordName(roomID: roomID, profileID: myID)))
         record["roomID"] = roomID
         record["profileID"] = myID
         record["joinCode"] = joinCode
@@ -387,7 +492,7 @@ final class RoomStore {
 
     private func deleteMyEntry(_ roomID: String) async {
         guard let myID else { return }
-        _ = try? await social.database.modifyRecords(saving: [], deleting: [CKRecord.ID(recordName: "\(roomID)_\(myID)")])
+        _ = try? await social.database.modifyRecords(saving: [], deleting: [CKRecord.ID(recordName: RoomConfig.memberRecordName(roomID: roomID, profileID: myID))])
     }
 }
 
