@@ -17,26 +17,56 @@ struct CharacterCollectionTests {
         #expect(!collection.needsFirstEgg)
     }
 
-    @Test func eitherColorCanBeChosenForBothFreeEggs() {
+    @Test func onlyTheFirstEggIsFreeAndFriendsEarnMore() {
         for first in EggColor.allCases {
             for second in EggColor.allCases {
                 var collection = CharacterCollection(shuffledIDs: ids)
                 let one = collection.claimFreeEgg(color: first)
-                let two = collection.claimFreeEgg(color: second)
+                #expect(collection.claimFreeEgg(color: second) == nil)
+                #expect(collection.friendEggsAvailable(friendCount: 4) == 0)
+                #expect(collection.claimFriendEgg(color: second, friendCount: 4) == nil)
+                let two = collection.claimFriendEgg(color: second, friendCount: 5)
                 #expect(one != two)
                 #expect(one.map { first.characterIDs.contains($0) } == true)
                 #expect(two.map { second.characterIDs.contains($0) } == true)
-                let extra = collection.claimFreeEgg(color: .white)
-                #expect(extra == nil)
+                // 5 個朋友只換一顆；朋友少了也不收回。
+                #expect(collection.claimFriendEgg(color: .white, friendCount: 5) == nil)
+                #expect(collection.friendEggsAvailable(friendCount: 0) == 0)
                 #expect(collection.ownedIDs.count == 2)
             }
         }
     }
 
+    @Test func friendEggsAccumulateUntilFullAndSurviveCoding() throws {
+        var collection = CharacterCollection(shuffledIDs: ids)
+        // 第一顆還沒領之前，不能用朋友換（那顆是免費的）。
+        #expect(collection.claimFriendEgg(color: .white, friendCount: 50) == nil)
+        _ = collection.claimFreeEgg(color: .white)
+        #expect(collection.friendEggsAvailable(friendCount: 12) == 2)
+        _ = collection.claimFriendEgg(color: .black, friendCount: 12)
+        #expect(collection.friendEggsAvailable(friendCount: 12) == 1)
+        let decoded = try JSONDecoder().decode(CharacterCollection.self, from: JSONEncoder().encode(collection))
+        #expect(decoded == collection)
+        #expect(decoded.friendEggsAvailable(friendCount: 12) == 1)
+        for color in EggColor.allCases {
+            while collection.claimFriendEgg(color: color, friendCount: 100) != nil {}
+        }
+        #expect(collection.isFull)
+        #expect(collection.friendEggsAvailable(friendCount: 100) == 0)
+    }
+
+    @Test func playersWhoClaimedTwoFreeEggsKeepThem() throws {
+        let json = #"{"order":["fangfang","mochi","orb","drop","cloud","doudou"],"freeIDs":["mochi","orb"],"legacyIDs":[],"paidEggs":[],"purchasedIDs":[],"revealed":[]}"#
+        let collection = try JSONDecoder().decode(CharacterCollection.self, from: Data(json.utf8))
+        #expect(Set(collection.ownedIDs) == ["mochi", "orb"])
+        #expect(!collection.canClaimFreeEgg)
+        #expect(collection.friendEggsAvailable(friendCount: 5) == 1)
+    }
+
     @Test func unhatchedEggsReserveColorCapacity() {
         var collection = CharacterCollection(shuffledIDs: ids)
         _ = collection.claimFreeEgg(color: .white)
-        _ = collection.claimFreeEgg(color: .white)
+        _ = collection.claimFriendEgg(color: .white, friendCount: 5)
         #expect(collection.remainingCount(of: .white) == 1)
         let paid = collection.nextPaidEgg(of: .white)!
         collection.paidEggs.insert(paid)
@@ -89,7 +119,7 @@ struct CharacterCollectionTests {
         for _ in 0..<30 {
             var collection = CharacterCollection(shuffledIDs: ids.shuffled())
             _ = collection.claimFreeEgg(color: .black)
-            _ = collection.claimFreeEgg(color: .white)
+            _ = collection.claimFriendEgg(color: .white, friendCount: 5)
             for color in EggColor.allCases {
                 while let slot = collection.nextPaidEgg(of: color) {
                     collection.paidEggs.insert(slot)
@@ -108,7 +138,7 @@ struct CharacterCollectionTests {
     @Test func refundAndRestoreKeepTheSameColorAndSpecies() throws {
         var collection = CharacterCollection(shuffledIDs: ids.shuffled())
         _ = collection.claimFreeEgg(color: .black)
-        _ = collection.claimFreeEgg(color: .black)
+        _ = collection.claimFriendEgg(color: .black, friendCount: 5)
         let slot = collection.nextPaidEgg(of: .white)!
         let species = collection.characterID(for: slot)
         collection.paidEggs.insert(slot)
@@ -185,7 +215,7 @@ struct CharacterCollectionTests {
     @Test func previousColoredEggSaveKeepsItsPurchases() throws {
         var previous = CharacterCollection(shuffledIDs: ids)
         _ = previous.claimFreeEgg(color: .white)
-        _ = previous.claimFreeEgg(color: .black)
+        _ = previous.claimFriendEgg(color: .black, friendCount: 5)
         let slot = previous.nextPaidEgg(of: .white)!
         previous.paidEggs.insert(slot)
         let encoded = try JSONEncoder().encode(previous)
@@ -204,7 +234,7 @@ struct CharacterCollectionTests {
         let context = container.mainContext
         var collection = CharacterCollection(shuffledIDs: ids)
         _ = collection.claimFreeEgg(color: .white)
-        _ = collection.claimFreeEgg(color: .black)
+        _ = collection.claimFriendEgg(color: .black, friendCount: 5)
         collection.purchasedIDs.insert("drop")
         let library = CharacterLibrary(collection: collection)
         context.insert(library)

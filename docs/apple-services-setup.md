@@ -8,7 +8,7 @@
 
 1. Xcode 選 **Den StoreKit** scheme、你的 iPhone，按 **⌘R** 更新；不要刪 App。
 2. Edit Scheme → Run → Options → StoreKit Configuration 確認是 `Den.storekit`。
-3. Characters → Add New Egg → 選白／黑。前兩顆免費，用完後顯示 Apple 回傳的價格。
+3. Characters → Add New Egg → 選白／黑。只有第一顆免費（每 5 個朋友再送一顆），其他顯示 Apple 回傳的價格。
 4. 購買一次白蛋、一次黑蛋，確認同一商品可重複購買，每次只加一顆、蛋色正確。
 5. 取消一次購買，確認沒有新增蛋。關閉重開，確認角色、蛋和專注時數都保留。
 
@@ -40,7 +40,7 @@ Product ID 要完全一致。顏色是在 App 內選，不需要兩個顏色商�
 6. **Review Information**：上傳 New Egg 購買視窗截圖。
 7. Review Notes 可貼：
 
-   `The first two eggs are free. Each later purchase grants one permanent egg. Users choose white or black before buying the same consumable product. Each egg reserves a unique character of that color and reveals it at level 1 after 5 hours of actual focus. Unhatched eggs count toward collection capacity. Purchases are disabled once the chosen color or the entire collection is full. Test with an account that has used both free eggs.`
+   `The first egg is free. Users also earn one free egg for every 5 mutual friends they add in the app's Friends tab (no invites, contacts or App Store links involved). Each purchase grants one permanent egg. Users choose white or black before buying the same consumable product. Each egg reserves a unique character of that color and reveals it at level 1 after 5 hours of actual focus. Unhatched eggs count toward collection capacity. Purchases are disabled once the chosen color or the entire collection is full. Test with an account that has already chosen its first egg and has fewer than 5 friends.`
 
 8. 若顯示 Missing Metadata，完成商品頁剩餘必填欄位。商品資料變更最多可能需要一小時才反映在 Sandbox。
 9. Xcode 改回一般 **Den** scheme（StoreKit Configuration 為 None），使用 Sandbox 測試帳號或 TestFlight 測商品載入、價格、連買、取消。

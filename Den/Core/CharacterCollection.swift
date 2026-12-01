@@ -31,6 +31,8 @@ struct CharacterCollection: Codable, Equatable, Sendable {
     private(set) var legacyIDs: Set<String>
     var paidEggs: Set<EggSlot> = [] // Previous non-consumable development purchases.
     var purchasedIDs: Set<String> = []
+    /// 用朋友換到的蛋：每 5 個朋友一顆。
+    private(set) var friendEggIDs: [String] = []
     var revealed: Set<String>
     /// Names the user gave after hatching. Missing means the species name.
     private(set) var nicknames: [String: String] = [:]
@@ -38,6 +40,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
     private(set) var displayOrder: [String] = []
 
     static let maxNameLength = 20
+    static let friendsPerEgg = 5
 
     init(legacyIDs: [String] = [], shuffledIDs: [String]) {
         var seen = Set<String>()
@@ -52,7 +55,8 @@ struct CharacterCollection: Codable, Equatable, Sendable {
     }
 
     var ownedIDs: [String] {
-        let owned = Set(freeIDs).union(legacyIDs).union(purchasedIDs).union(paidEggs.compactMap(characterID(for:)))
+        let owned = Set(freeIDs).union(legacyIDs).union(purchasedIDs).union(friendEggIDs)
+            .union(paidEggs.compactMap(characterID(for:)))
         return order.filter { owned.contains($0) }
     }
     /// Owned characters in the user's order; anything not placed yet goes last.
@@ -70,7 +74,21 @@ struct CharacterCollection: Codable, Equatable, Sendable {
 
     var needsFirstEgg: Bool { freeIDs.isEmpty && legacyIDs.isEmpty && !isFull }
     var isFull: Bool { ownedIDs.count == order.count }
-    var canClaimFreeEgg: Bool { freeIDs.count < 2 && !isFull }
+    /// 只有第一顆蛋免費。以前已經領過兩顆免費蛋的人照舊保留。
+    var canClaimFreeEgg: Bool { freeIDs.isEmpty && !isFull }
+
+    /// 用朋友能換幾顆：目前朋友數每 5 個一顆，扣掉已經換過的。朋友變少不會收回已經換的蛋。
+    func friendEggsAvailable(friendCount: Int) -> Int {
+        guard !isFull else { return 0 }
+        return max(0, friendCount / Self.friendsPerEgg - friendEggIDs.count)
+    }
+
+    mutating func claimFriendEgg(color: EggColor, friendCount: Int) -> String? {
+        guard !canClaimFreeEgg, friendEggsAvailable(friendCount: friendCount) > 0,
+              let slot = nextSlot(of: color), let id = characterID(for: slot) else { return nil }
+        friendEggIDs.append(id)
+        return id
+    }
 
     func characterID(for slot: EggSlot) -> String? {
         let pool = order.filter { slot.color.characterIDs.contains($0) }
@@ -129,7 +147,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
 
     // Preserve data from the earlier single-color development build as well.
     private enum CodingKeys: String, CodingKey {
-        case order, freeIDs, legacyIDs, paidEggs, purchasedIDs, revealed, nicknames, displayOrder, freeCount, legacyCount, paidSlots
+        case order, freeIDs, legacyIDs, paidEggs, purchasedIDs, friendEggIDs, revealed, nicknames, displayOrder, freeCount, legacyCount, paidSlots
     }
 
     init(from decoder: Decoder) throws {
@@ -137,6 +155,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
         order = try data.decode([String].self, forKey: .order)
         revealed = try data.decode(Set<String>.self, forKey: .revealed)
         purchasedIDs = try data.decodeIfPresent(Set<String>.self, forKey: .purchasedIDs) ?? []
+        friendEggIDs = try data.decodeIfPresent([String].self, forKey: .friendEggIDs) ?? []
         nicknames = try data.decodeIfPresent([String: String].self, forKey: .nicknames) ?? [:]
         displayOrder = try data.decodeIfPresent([String].self, forKey: .displayOrder) ?? []
         if let free = try data.decodeIfPresent([String].self, forKey: .freeIDs) {
@@ -161,6 +180,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
         try data.encode(legacyIDs, forKey: .legacyIDs)
         try data.encode(paidEggs, forKey: .paidEggs)
         try data.encode(purchasedIDs, forKey: .purchasedIDs)
+        if !friendEggIDs.isEmpty { try data.encode(friendEggIDs, forKey: .friendEggIDs) }
         try data.encode(revealed, forKey: .revealed)
         if !nicknames.isEmpty { try data.encode(nicknames, forKey: .nicknames) }
         if !displayOrder.isEmpty { try data.encode(displayOrder, forKey: .displayOrder) }

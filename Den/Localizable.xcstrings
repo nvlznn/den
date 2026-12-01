@@ -11,6 +11,16 @@
         }
       }
     },
+    "%lld/%lld friends" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld 個朋友"
+          }
+        }
+      }
+    },
     "1–20 characters" : {
       "localizations" : {
         "zh-Hant" : {

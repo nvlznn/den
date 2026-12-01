@@ -7,6 +7,7 @@ struct AddEggSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(EggStore.self) private var store
+    @Environment(SocialStore.self) private var social
     @Query private var purchases: [EggPurchase]
     @State private var color: EggColor = .white
     @State private var saveError = false
@@ -16,12 +17,15 @@ struct AddEggSheet: View {
     private func hasRoom(for color: EggColor) -> Bool {
         collection.order.contains { color.characterIDs.contains($0) && !collection.ownedIDs.contains($0) && !reservedIDs.contains($0) }
     }
+    /// 沒建社交檔案就是 0 個朋友。
+    private var friendCount: Int { social.friends.count }
+    private var friendEggs: Int { collection.friendEggsAvailable(friendCount: friendCount) }
+    private var isFree: Bool { collection.canClaimFreeEgg || friendEggs > 0 }
     private var canAdd: Bool {
-        !store.isBusy && hasRoom(for: color) &&
-        (collection.canClaimFreeEgg || store.product != nil)
+        !store.isBusy && hasRoom(for: color) && (isFree || store.product != nil)
     }
     private var buttonTitle: String {
-        if collection.canClaimFreeEgg { return String(localized: "Add · Free") }
+        if isFree { return String(localized: "Add · Free") }
         if let product = store.product { return String(localized: "Buy · \(product.displayPrice)") }
         return store.isLoading ? String(localized: "Loading…") : String(localized: "Unavailable")
     }
@@ -35,6 +39,17 @@ struct AddEggSheet: View {
                         .disabled(store.isBusy)
                     Text("Hatch a new friend!")
                         .font(.footnote).foregroundStyle(.secondary)
+                    // 每 5 個朋友換一顆免費的蛋，這裡顯示還差多少。
+                    if !isFree {
+                        Label {
+                            Text("\(friendCount % CharacterCollection.friendsPerEgg)/\(CharacterCollection.friendsPerEgg) friends")
+                                .monospacedDigit()
+                        } icon: {
+                            Image(systemName: "person.2")
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    }
                     Button { Task { await add() } } label: {
                         HStack {
                             if store.isBusy { ProgressView() }
@@ -58,6 +73,10 @@ struct AddEggSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() }.disabled(store.isBusy) }
             }
             .task { await store.load(context: modelContext) }
+            .task {
+                // 用過社交功能的人才去抓朋友數。
+                if social.hasProfileFlag { await social.load() }
+            }
             .onChange(of: collection.ownedIDs + reservedIDs.sorted(), initial: true) { _, _ in
                 if collection.isFull { dismiss() }
                 if !hasRoom(for: color) {
@@ -77,10 +96,13 @@ struct AddEggSheet: View {
     }
 
     private func add() async {
-        if collection.canClaimFreeEgg {
+        if isFree {
             let previous = collection
             var updated = previous
-            guard let id = updated.claimFreeEgg(color: color) else { return }
+            let claimed = collection.canClaimFreeEgg
+                ? updated.claimFreeEgg(color: color)
+                : updated.claimFriendEgg(color: color, friendCount: friendCount)
+            guard let id = claimed else { return }
             library.collection = updated
             do {
                 try modelContext.save()
