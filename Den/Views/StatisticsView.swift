@@ -87,6 +87,16 @@ struct StatisticsView: View {
                 }
             }
             .navigationTitle("Statistics")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        RecordsView()
+                    } label: {
+                        Image(systemName: "book.closed")
+                    }
+                    .accessibilityLabel("Records")
+                }
+            }
         }
     }
 

@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// 「紀錄」分頁：一次看一週，依日分組。
+/// 紀錄頁（從 Statistics 右上角進來）：一次看一週，依日分組。
 struct RecordsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \FocusSession.startedAt, order: .reverse) private var sessions: [FocusSession]
@@ -17,7 +17,7 @@ struct RecordsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             List {
                 Section {
                     periodNavigator

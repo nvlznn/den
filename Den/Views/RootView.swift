@@ -6,7 +6,7 @@ import SwiftUI
 /// 最外層的分頁，加上不管在哪個分頁都要處理的計時事件。
 struct RootView: View {
     enum Tab: Hashable {
-        case focus, friends, records, statistics, settings
+        case focus, friends, statistics, settings
     }
 
     @Environment(\.modelContext) private var modelContext
@@ -58,8 +58,6 @@ struct RootView: View {
                         FriendsView()
                             .tabItem { Label("Friends", systemImage: "person.2") }.tag(Tab.friends)
                             .badge(social.pendingCount)
-                        RecordsView()
-                            .tabItem { Label("Records", systemImage: "book.closed") }.tag(Tab.records)
                         StatisticsView()
                             .tabItem { Label("Statistics", systemImage: "chart.pie") }.tag(Tab.statistics)
                         SettingsView()
