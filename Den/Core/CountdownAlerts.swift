@@ -31,7 +31,7 @@ enum CountdownAlerts {
 
         if UserDefaults.standard.bool(forKey: DenAlarm.modeKey), DenAlarm.isAuthorized {
             do {
-                try await DenAlarm.schedule(at: end, sessionStart: session.startedAt)
+                try await DenAlarm.schedule(at: end)
                 return
             } catch {
                 // 鬧鐘排不上就退回通知，不能完全沒提醒。

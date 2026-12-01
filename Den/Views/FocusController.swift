@@ -52,7 +52,6 @@ final class FocusController {
 
     func start(focusMinutes: Int, tag: FocusTag?, character: PetCharacter, displayCharacterID: String? = nil) {
         let mode = TimerMode(focusMinutes: focusMinutes)
-        UserDefaults.standard.removeObject(forKey: DenAlarm.endRequestKey)
         timer.start(mode, tagID: tag?.id, characterID: character.id)
         starts += 1
         otherDevices.publish(timer.active)
@@ -127,13 +126,6 @@ final class FocusController {
             UserDefaults.standard.set(false, forKey: DenAlarm.modeKey)
             CountdownAlerts.sync(timer.active)
         }
-    }
-
-    /// 鬧鐘畫面按了 `End`。只結束發出那個鬧鐘的那次專注。
-    func endFromAlarm(sessionStart: Double, context: ModelContext) {
-        guard let active = timer.active,
-              active.startedAt.timeIntervalSinceReferenceDate == sessionStart else { return }
-        endTapped(context: context)
     }
 
     // MARK: 寵物

@@ -908,6 +908,16 @@
         }
       }
     },
+    "Open Den": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開 Den"
+          }
+        }
+      }
+    },
     "Orb": {
       "localizations": {
         "zh-Hant": {
@@ -1134,16 +1144,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "選擇時長"
-          }
-        }
-      }
-    },
-    "Session Start": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開始時間"
           }
         }
       }

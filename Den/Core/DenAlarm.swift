@@ -5,12 +5,11 @@ import SwiftUI
 
 /// 鬧鐘模式：倒數時間到時用系統鬧鐘一直響，直到使用者處理。只有 iOS 26 以上有。
 ///
-/// 系統的停止鍵只關鬧鐘，專注繼續算超時；另一顆 `End` 鍵打開 app 結束這次專注。
+/// 鬧鐘畫面只有系統的滑動停止：關掉鬧鐘並打開 app，要不要結束在專注畫面決定；
+/// 不按 `End` 就是繼續，超時照算。
 @MainActor
 enum DenAlarm {
     nonisolated static let modeKey = "alarmMode"
-    /// `End` 鍵按下時寫入那次專注的開始時間，app 看到後才結束；0 表示沒有。
-    nonisolated static let endRequestKey = "alarmEndRequest"
 
     /// 在 Mac 上跑的 iPhone app 沒有系統鬧鐘。
     static var isSupported: Bool {
@@ -32,23 +31,16 @@ enum DenAlarm {
         return isAuthorized
     }
 
-    static func schedule(at date: Date, sessionStart: Date) async throws {
+    static func schedule(at date: Date) async throws {
         guard #available(iOS 26.0, *) else { return }
 
-        let end = AlarmButton(text: "End", textColor: .white, systemImageName: "stop.fill")
         let alert: AlarmPresentation.Alert
         if #available(iOS 26.1, *) {
-            alert = AlarmPresentation.Alert(
-                title: "Time's up",
-                secondaryButton: end,
-                secondaryButtonBehavior: .custom
-            )
+            alert = AlarmPresentation.Alert(title: "Time's up")
         } else {
             alert = AlarmPresentation.Alert(
                 title: "Time's up",
-                stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "xmark"),
-                secondaryButton: end,
-                secondaryButtonBehavior: .custom
+                stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "xmark")
             )
         }
         let attributes = AlarmAttributes<DenAlarmMetadata>(
@@ -58,7 +50,7 @@ enum DenAlarm {
         let configuration = AlarmManager.AlarmConfiguration<DenAlarmMetadata>.alarm(
             schedule: .fixed(date),
             attributes: attributes,
-            secondaryIntent: EndFocusIntent(sessionStart: sessionStart)
+            stopIntent: OpenDenIntent()
         )
         _ = try await AlarmManager.shared.schedule(id: UUID(), configuration: configuration)
     }
@@ -79,25 +71,14 @@ enum DenAlarm {
 @available(iOS 26.0, *)
 struct DenAlarmMetadata: AlarmMetadata {}
 
-/// 鬧鐘畫面上的 `End`。系統會先打開 app，再在 app 的行程裡執行。
+/// 停掉鬧鐘時順便打開 app。計時中 app 只有專注畫面，打開就到了。
 @available(iOS 26.0, *)
-struct EndFocusIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "End"
+struct OpenDenIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Open Den"
     static let openAppWhenRun = true
     static let isDiscoverable = false
 
-    @Parameter(title: "Session Start")
-    var sessionStart: Double
-
-    init() {}
-
-    init(sessionStart: Date) {
-        self.sessionStart = sessionStart.timeIntervalSinceReferenceDate
-    }
-
     func perform() async throws -> some IntentResult {
-        // app 可能是剛被叫起來的，這裡拿不到畫面上的物件，所以留一個要求給 `RootView` 處理。
-        UserDefaults.standard.set(sessionStart, forKey: DenAlarm.endRequestKey)
-        return .result()
+        .result()
     }
 }
