@@ -246,7 +246,8 @@ private struct HeatCell: View {
             .background(isFuture ? Color.clear : fill, in: RoundedRectangle(cornerRadius: 6))
             .overlay {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary, lineWidth: 2)
+                    // 細的灰框：深淺格子上都看得到，又不會太搶眼。
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.45), lineWidth: 1.5)
                 }
             }
             .contentShape(Rectangle())
@@ -398,7 +399,8 @@ private struct DistributionChart: View {
             if let selectedBucket {
                 RuleMark(x: .value("Time", selectedBucket.start, unit: stats.range.period.bucketComponent))
                     .foregroundStyle(Color.clear)
-                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                    // 限制在圖表裡：超出上緣會被上一個區塊蓋掉，日期那行就看不到。
+                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         VStack(spacing: 2) {
                             Text(StatsFormat.bucketTitle(selectedBucket.start, period: stats.range.period, boundary: DayBoundary(hour: dayStartHour)))
                                 .font(.caption)
