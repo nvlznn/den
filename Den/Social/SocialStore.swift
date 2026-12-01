@@ -66,6 +66,8 @@ final class SocialStore {
         static let hasProfile = "social.hasProfile"
         static let dismissed = "social.dismissed"
         static let blocked = "social.blocked"
+        /// 跟我有關係的人（送過或收過邀請），讓查詢慢了也找得到。
+        static let known = "social.known"
     }
 
     init() {
@@ -114,15 +116,32 @@ final class SocialStore {
         isRefreshing = true
         defer { isRefreshing = false }
         do {
-            let mine = try await edges(matching: NSPredicate(format: "from == %@", myID))
-                .map { FriendEdge(from: myID, to: $0.to) }
-            // 別人建的邊要驗證建立者，公開資料庫誰都能寫。
-            let theirs = try await edgeRecords(matching: NSPredicate(format: "to == %@", myID))
-                .filter { record in
-                    guard let edge = Self.edge(from: record), let creator = record.creatorUserRecordID?.recordName else { return false }
-                    return edge.isAuthentic(creatorUserRecordName: creator)
+            // CloudKit 的查詢有延遲，剛送的邀請、剛接受的朋友可能還查不到；只拿來發現新的人。
+            // 兩個方向的邊名稱都是固定的，所以對每個可能有關係的人都用 ID 直接讀，結果才即時、準確。
+            var candidates = loadKnown()
+                .union(friends.map(\.id)).union(requests.map(\.id)).union(outgoing)
+            if let found = try? await edges(matching: NSPredicate(format: "from == %@", myID)) {
+                candidates.formUnion(found.map(\.to))
+            }
+            if let found = try? await edgeRecords(matching: NSPredicate(format: "to == %@", myID)) {
+                candidates.formUnion(found.compactMap { $0["from"] as? String })
+            }
+            candidates.remove(myID)
+
+            var mine: [FriendEdge] = []
+            var theirs: [FriendEdge] = []
+            let names = candidates.flatMap { [SocialID.edgeName(from: myID, to: $0), SocialID.edgeName(from: $0, to: myID)] }
+            for record in try await existingRecords(names) {
+                guard let edge = Self.edge(from: record) else { continue }
+                if edge.from == myID, record.recordID.recordName == SocialID.edgeName(from: myID, to: edge.to) {
+                    mine.append(edge)
+                } else if edge.to == myID, let creator = social(creatorOf: record),
+                          edge.isAuthentic(creatorUserRecordName: creator) {
+                    // 別人建的邊要驗證建立者，公開資料庫誰都能寫。
+                    theirs.append(edge)
                 }
-                .compactMap(Self.edge(from:))
+            }
+            saveKnown(Set(mine.map(\.to)).union(theirs.map(\.from)))
 
             let graph = FriendGraph.resolve(
                 myID: myID,
@@ -237,6 +256,7 @@ final class SocialStore {
         lastPublished = nil
         cloud.removeObject(forKey: Key.dismissed)
         cloud.removeObject(forKey: Key.blocked)
+        cloud.removeObject(forKey: Key.known)
         setFlag(false)
         phase = .needsProfile
     }
@@ -316,6 +336,7 @@ final class SocialStore {
         var dismissed = loadDismissed()
         dismissed.remove(id)
         saveDismissed(dismissed)
+        saveKnown(loadKnown().union([id]))
         outgoing.insert(id)
         await refresh()
         return true
@@ -435,6 +456,26 @@ final class SocialStore {
         try await edgeRecords(matching: predicate).compactMap(Self.edge(from:))
     }
 
+    /// 這些紀錄裡實際存在的（用 ID 讀，即時）。一次最多 200 筆。讀不到的（沒網路）就丟錯，畫面保持原樣。
+    private func existingRecords(_ names: [String]) async throws -> [CKRecord] {
+        var found: [CKRecord] = []
+        for start in stride(from: 0, to: names.count, by: 200) {
+            let batch = names[start..<min(start + 200, names.count)].map { CKRecord.ID(recordName: $0) }
+            for (_, result) in try await database.records(for: batch) {
+                switch result {
+                case .success(let record): found.append(record)
+                case .failure(let error as CKError) where error.code == .unknownItem: continue
+                case .failure(let error): throw error
+                }
+            }
+        }
+        return found
+    }
+
+    private func social(creatorOf record: CKRecord) -> String? {
+        record.creatorUserRecordID?.recordName
+    }
+
     private func deleteMyEdge(to id: String) async -> Bool {
         guard let me else { return false }
         do {
@@ -502,6 +543,16 @@ final class SocialStore {
     private func setFlag(_ value: Bool) {
         guard cloud.bool(forKey: Key.hasProfile) != value else { return }
         cloud.set(value, forKey: Key.hasProfile)
+        cloud.synchronize()
+    }
+
+    private func loadKnown() -> Set<String> {
+        Set(cloud.array(forKey: Key.known) as? [String] ?? [])
+    }
+
+    private func saveKnown(_ ids: Set<String>) {
+        guard ids != loadKnown() else { return }
+        cloud.set(Array(ids).sorted(), forKey: Key.known)
         cloud.synchronize()
     }
 
