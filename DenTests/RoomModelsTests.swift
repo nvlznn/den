@@ -75,6 +75,15 @@ struct RoomModelsTests {
         let people = [person("a", today: 10, month: 100), person("b", today: 50, month: 60), person("c", today: 10, month: 200)]
         #expect(RoomRanking.ranked(people, period: .today, at: now).map(\.id) == ["b", "a", "c"])
         #expect(RoomRanking.ranked(people, period: .month, at: now).map(\.id) == ["c", "a", "b"])
+
+        // a 正在讀 50 秒，今天就追上 b（50）並且名字排前面。
+        var studying = people
+        studying[0].status = FocusStatus(focusStart: now.addingTimeInterval(-40))
+        #expect(RoomRanking.liveSeconds(of: studying[0], period: .today, at: now) == 50)
+        #expect(RoomRanking.ranked(studying, period: .today, at: now).map(\.id) == ["a", "b", "c"])
+        // 暫停中就停在暫停那一刻。
+        studying[0].status = FocusStatus(focusStart: now.addingTimeInterval(-40), pausedAt: now.addingTimeInterval(-30))
+        #expect(RoomRanking.liveSeconds(of: studying[0], period: .today, at: now) == 20)
     }
 
     @Test func layoutKeepsZonesApart() {

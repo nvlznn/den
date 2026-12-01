@@ -167,11 +167,16 @@ enum RoomPeriod: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum RoomRanking {
-    /// 時間多的在前；一樣多就比名字。正在讀的那一段還沒存檔，不算進去。
+    /// 即時的時間：已經存檔的時數，加上正在讀的這一段（暫停時停在暫停那一刻）。
+    static func liveSeconds(of person: FriendProfile, period: RoomPeriod, at now: Date) -> TimeInterval {
+        period.seconds(of: person.stats, at: now) + person.status.elapsed(at: now)
+    }
+
+    /// 時間多的在前（含正在讀的這一段）；一樣多就比名字。
     static func ranked(_ people: [FriendProfile], period: RoomPeriod, at now: Date) -> [FriendProfile] {
         people.sorted { a, b in
-            let x = period.seconds(of: a.stats, at: now)
-            let y = period.seconds(of: b.stats, at: now)
+            let x = liveSeconds(of: a, period: period, at: now)
+            let y = liveSeconds(of: b, period: period, at: now)
             return x != y ? x > y : FriendProfile.byName(a, b)
         }
     }

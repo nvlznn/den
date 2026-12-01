@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// 「Rooms」分頁：房間邀請、我的房間。右上角開房或掃房間的 QR code。
@@ -340,13 +341,20 @@ private struct JoinRoomSheet: View {
 // MARK: - 房間頁
 
 extension RoomStore.Room {
-    /// LCD 上的人。自己的狀態直接用這台的計時，不用等上傳再抓回來。
-    func screenMembers(myID: String?, local: ActiveSession?) -> [RoomScreenMember] {
+    /// 成員；自己的狀態直接用這台的計時，不用等上傳再抓回來。
+    func liveMembers(myID: String?, local: ActiveSession?) -> [FriendProfile] {
         members.map { person in
-            let status = person.id == myID
-                ? FocusStatus(focusStart: local?.effectiveStart, pausedAt: local?.pausedAt)
-                : person.status
-            return RoomScreenMember(id: person.id, handle: person.handle, characterID: person.characterID, pose: status.pose)
+            guard person.id == myID else { return person }
+            var me = person
+            me.status = FocusStatus(focusStart: local?.effectiveStart, pausedAt: local?.pausedAt)
+            return me
+        }
+    }
+
+    /// LCD 上的人。
+    func screenMembers(myID: String?, local: ActiveSession?) -> [RoomScreenMember] {
+        liveMembers(myID: myID, local: local).map {
+            RoomScreenMember(id: $0.id, handle: $0.handle, characterID: $0.characterID, pose: $0.status.pose)
         }
     }
 }
@@ -381,8 +389,9 @@ struct RoomView: View {
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
 
-                        ForEach(Array(RoomRanking.ranked(room.members, period: period, at: .now).enumerated()), id: \.element.id) { rank, person in
-                            RankRow(rank: rank + 1, person: person, seconds: period.seconds(of: person.stats, at: .now))
+                        let people = room.liveMembers(myID: social.me?.id, local: controller.timer.active)
+                        ForEach(Array(RoomRanking.ranked(people, period: period, at: .now).enumerated()), id: \.element.id) { rank, person in
+                            RankRow(rank: rank + 1, person: person, period: period)
                         }
                     }
                 }
@@ -420,7 +429,7 @@ struct RoomView: View {
 private struct RankRow: View {
     let rank: Int
     let person: FriendProfile
-    let seconds: TimeInterval
+    let period: RoomPeriod
 
     var body: some View {
         HStack(spacing: 12) {
@@ -438,37 +447,46 @@ private struct RankRow: View {
             case .away:
                 EmptyView()
             }
-            Text(DurationText.hoursAndMinutes(seconds))
-                .monospacedDigit()
+            // 正在讀的人時間會一直往上加。
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text(DurationText.hoursAndMinutes(RoomRanking.liveSeconds(of: person, period: period, at: context.date)))
+                    .monospacedDigit()
+            }
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-/// 專注中首頁往左滑看到的房間：整塊房間 LCD，計時變成上面的小字。
+/// 專注中首頁往左滑看到的房間：上面房名，中間整塊房間 LCD，下面計時和標籤並排。
 struct RoomFocusPage: View {
     @Environment(SocialStore.self) private var social
     @Environment(RoomStore.self) private var roomStore
+    @Query(sort: \FocusTag.order) private var tags: [FocusTag]
     let room: RoomStore.Room
     let session: ActiveSession
+
+    private var tagName: String? { tags.first { $0.id == session.tagID }?.name }
 
     var body: some View {
         VStack(spacing: 12) {
             Text(room.name)
                 .font(.headline)
+                .lineLimit(1)
             RoomScreenView(members: room.screenMembers(myID: social.me?.id, local: session))
-                .overlay(alignment: .top) {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let overtime = session.overtimeSeconds(at: context.date)
-                        Text(verbatim: overtime > 0 ? "+\(DurationText.clock(overtime))" : DurationText.clock(session.displayedSeconds(at: context.date)))
-                            .font(.title3.weight(.semibold))
-                            .monospacedDigit()
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 4)
-                            .background(.regularMaterial, in: Capsule())
-                            .padding(.top, -14)
-                    }
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let overtime = session.overtimeSeconds(at: context.date)
+                    Text(verbatim: overtime > 0 ? "+\(DurationText.clock(overtime))" : DurationText.clock(session.displayedSeconds(at: context.date)))
+                        .font(.title2.weight(.semibold))
+                        .monospacedDigit()
                 }
+                if let tagName {
+                    Text(tagName)
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal)
