@@ -6,7 +6,7 @@ import Foundation
 /// - 有腳的：走路時左右腳輪流抬起一格；坐下時腳收起來、身體往下坐。
 /// - 沒有腳的：走路時一壓一彈；坐下時身體壓扁一格。
 /// 有沒有腳從待機圖判斷（見 `legs(of:)`），新角色不用另外設定。
-/// - 蛋：走路時上半部左右搖晃著滾；休息時往下沉一格。
+/// - 蛋：走路時整顆左右晃（不變形，花紋才不會壞）；休息時往下沉一格。
 enum RoomSprites {
     struct Legs: Equatable {
         /// 腳佔的兩列（最底下兩列）。
@@ -37,7 +37,7 @@ enum RoomSprites {
     /// 走路的兩格，交替播放。
     static func walk(_ character: PetCharacter) -> [[String]] {
         if character.isEgg {
-            return [shear(character.idle, by: -1), shear(character.idle, by: 1)]
+            return [shift(character.idle, by: -1), shift(character.idle, by: 1)]
         }
         if let legs = legs(of: character.idle) {
             // 抬起的那隻腳只剩上面一格。
@@ -102,13 +102,9 @@ enum RoomSprites {
         return Array(repeating: blank, count: count) + sprite.dropLast(count)
     }
 
-    /// 上半部往左或往右偏一格，像在搖晃。
-    private static func shear(_ sprite: [String], by offset: Int) -> [String] {
-        let half = sprite.count / 2
-        return sprite.enumerated().map { row, line in
-            guard row < half else { return line }
-            return offset < 0 ? String(line.dropFirst()) + "." : "." + String(line.dropLast())
-        }
+    /// 整張往左或往右移一格。
+    private static func shift(_ sprite: [String], by offset: Int) -> [String] {
+        sprite.map { line in offset < 0 ? String(line.dropFirst()) + "." : "." + String(line.dropLast()) }
     }
 }
 

@@ -167,6 +167,38 @@ struct PixelGrid {
         pixels[row * columns + column]
     }
 
+    /// 有前後的蓋法：先清掉這張圖的整個身體（包含空心的內部），再畫線條，就會擋住後面的東西。
+    mutating func stampOpaque(_ sprite: [String], at origin: PixelPoint) {
+        for point in Self.body(of: sprite) {
+            let column = origin.x + point.x, row = origin.y + point.y
+            guard (0..<columns).contains(column), (0..<rows).contains(row) else { continue }
+            pixels[row * columns + column] = false
+        }
+        stamp(sprite, at: origin)
+    }
+
+    /// 身體範圍：從圖的外面往裡填，填不到的格子（線條本身和被線條圍住的內部）。
+    static func body(of sprite: [String]) -> [PixelPoint] {
+        let height = sprite.count, width = sprite.map(\.count).max() ?? 0
+        guard width > 0 else { return [] }
+        let lines = sprite.map(Array.init)
+        func lit(_ x: Int, _ y: Int) -> Bool { y >= 0 && y < height && x >= 0 && x < lines[y].count && lines[y][x] == "#" }
+        // 四周多留一圈，從角落開始填。
+        var outside = Set<Int>()
+        var stack = [(-1, -1)]
+        let key = { (x: Int, y: Int) in (y + 1) * (width + 2) + (x + 1) }
+        outside.insert(key(-1, -1))
+        while let (x, y) = stack.popLast() {
+            for (nx, ny) in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+                guard nx >= -1, nx <= width, ny >= -1, ny <= height, !lit(nx, ny), outside.insert(key(nx, ny)).inserted else { continue }
+                stack.append((nx, ny))
+            }
+        }
+        var result: [PixelPoint] = []
+        for y in 0..<height { for x in 0..<width where !outside.contains(key(x, y)) { result.append(PixelPoint(x: x, y: y)) } }
+        return result
+    }
+
     /// 把像素圖蓋上去；超出螢幕的部分直接裁掉。
     mutating func stamp(_ sprite: [String], at origin: PixelPoint) {
         for (dy, line) in sprite.enumerated() {

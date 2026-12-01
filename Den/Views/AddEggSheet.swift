@@ -21,11 +21,21 @@ struct AddEggSheet: View {
     private var friendCount: Int { social.friends.count }
     private var friendEggs: Int { collection.friendEggsAvailable(friendCount: friendCount) }
     private var isFree: Bool { collection.canClaimFreeEgg || friendEggs > 0 }
-    private var canAdd: Bool {
-        !store.isBusy && hasRoom(for: color) && (isFree || store.product != nil)
+    /// 離下一顆免費蛋還差幾個朋友：扣掉已經換過的，最多 5。
+    private var friendProgress: Int {
+        let per = CharacterCollection.friendsPerEgg
+        return min(per, max(0, friendCount - collection.friendEggIDs.count * per))
     }
-    private var buttonTitle: String {
-        if isFree { return String(localized: "Add · Free") }
+    private var canClaimFree: Bool { !store.isBusy && hasRoom(for: color) && isFree }
+    /// 第一顆免費蛋還沒領時不能買（EggStore 也會擋）。
+    private var canBuy: Bool {
+        !store.isBusy && hasRoom(for: color) && store.product != nil && !collection.canClaimFreeEgg
+    }
+    private var freeTitle: String {
+        if collection.canClaimFreeEgg { return String(localized: "Add · Free") }
+        return String(localized: "Free · \(friendProgress)/\(CharacterCollection.friendsPerEgg) friends")
+    }
+    private var buyTitle: String {
         if let product = store.product { return String(localized: "Buy · \(product.displayPrice)") }
         return store.isLoading ? String(localized: "Loading…") : String(localized: "Unavailable")
     }
@@ -39,28 +49,29 @@ struct AddEggSheet: View {
                         .disabled(store.isBusy)
                     Text("Hatch a new friend!")
                         .font(.footnote).foregroundStyle(.secondary)
-                    // 每 5 個朋友換一顆免費的蛋，這裡顯示還差多少。
-                    if !isFree {
-                        Label {
-                            Text("\(friendCount % CharacterCollection.friendsPerEgg)/\(CharacterCollection.friendsPerEgg) friends")
+                    VStack(spacing: 12) {
+                        // 免費：每 5 個朋友一顆，按鈕上顯示進度；集滿才能按。
+                        Button { Task { await claimFree() } } label: {
+                            Text(freeTitle)
+                                .fontWeight(.semibold)
                                 .monospacedDigit()
-                        } icon: {
-                            Image(systemName: "person.2")
+                                .frame(maxWidth: .infinity)
                         }
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    }
-                    Button { Task { await add() } } label: {
-                        HStack {
-                            if store.isBusy { ProgressView() }
-                            Text(buttonTitle).fontWeight(.semibold)
+                        .buttonStyle(.bordered)
+                        .disabled(!canClaimFree)
+
+                        Button { Task { await buy() } } label: {
+                            HStack {
+                                if store.isBusy { ProgressView() }
+                                Text(buyTitle).fontWeight(.semibold)
+                            }
+                            .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!canBuy)
                     }
-                    .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
                     .controlSize(.large)
-                    .disabled(!canAdd)
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 28)
@@ -95,7 +106,7 @@ struct AddEggSheet: View {
         .interactiveDismissDisabled(store.isBusy)
     }
 
-    private func add() async {
+    private func claimFree() async {
         if isFree {
             let previous = collection
             var updated = previous
@@ -113,12 +124,14 @@ struct AddEggSheet: View {
                 library.collection = previous
                 saveError = true
             }
-        } else {
-            if let id = await store.purchase(color: color, library: library, context: modelContext) {
-                selectedCharacterID = id
-                SettingsSync.push(.characterID, id)
-                dismiss()
-            }
+        }
+    }
+
+    private func buy() async {
+        if let id = await store.purchase(color: color, library: library, context: modelContext) {
+            selectedCharacterID = id
+            SettingsSync.push(.characterID, id)
+            dismiss()
         }
     }
 }

@@ -71,12 +71,13 @@ struct RoomScreenView: View {
         grid.stamp(dashes, at: PixelPoint(x: 0, y: RoomLayout.dividerRow))
 
         var labels: [(text: [String], center: CGPoint)] = []
+        var figures: [(sprite: [String], origin: PixelPoint)] = []
         for (index, member) in members.prefix(RoomRules.maxMembers).enumerated() {
             let character = PetSprites.character(id: member.characterID)
             var (sprite, origin, showsDots) = frame(for: member, character: character, index: index, date: date)
             // 比 16 格寬的角色（例如 Chikko 看書時）往左移，維持在位置中間。
             origin.x -= ((sprite.first?.count ?? PetSprites.size) - PetSprites.size) / 2
-            grid.stamp(sprite, at: origin)
+            figures.append((sprite, origin))
 
             // ID 寫在頭上，用比 LCD 格子小一半的像素畫，不對齊格子。
             let text = PixelText.render(member.handle, maxCharacters: 8)
@@ -87,6 +88,11 @@ struct RoomScreenView: View {
             if showsDots {
                 labels.append((RoomSprites.dots(at: date), CGPoint(x: (CGFloat(origin.x) + 15) * cell, y: CGFloat(top + 2) * cell)))
             }
+        }
+
+        // 重疊時不要混在一起：腳比較低（畫面比較下面）的人在前面，所以由上往下畫，每個人擋住後面的人。
+        for figure in figures.sorted(by: { $0.origin.y + $0.sprite.count < $1.origin.y + $1.sprite.count }) {
+            grid.stampOpaque(figure.sprite, at: figure.origin)
         }
 
         let gap = max(0.5, cell * 0.1)
