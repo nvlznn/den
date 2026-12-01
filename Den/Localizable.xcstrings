@@ -278,6 +278,26 @@
         }
       }
     },
+    "Alarm Mode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鬧鐘模式"
+          }
+        }
+      }
+    },
+    "Alarms Are Off": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鬧鐘權限已關閉"
+          }
+        }
+      }
+    },
     "All Users’ Focus Time": {
       "localizations": {
         "zh-Hant": {
@@ -1118,6 +1138,16 @@
         }
       }
     },
+    "Session Start": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始時間"
+          }
+        }
+      }
+    },
     "Sessions": {
       "localizations": {
         "zh-Hant": {
@@ -1194,6 +1224,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "第%1$lld步，共%2$lld步"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止"
           }
         }
       }

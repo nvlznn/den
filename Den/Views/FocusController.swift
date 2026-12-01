@@ -52,17 +52,14 @@ final class FocusController {
 
     func start(focusMinutes: Int, tag: FocusTag?, character: PetCharacter, displayCharacterID: String? = nil) {
         let mode = TimerMode(focusMinutes: focusMinutes)
+        UserDefaults.standard.removeObject(forKey: DenAlarm.endRequestKey)
         timer.start(mode, tagID: tag?.id, characterID: character.id)
         starts += 1
         otherDevices.publish(timer.active)
 
         guard let active = timer.active else { return }
         LiveActivityController.start(for: active, tagName: tag?.name, displayCharacterID: displayCharacterID)
-        if case .countdown(let planned) = mode, let end = active.plannedEnd {
-            Task {
-                await CountdownNotifier.shared.schedule(at: end, planned: planned)
-            }
-        }
+        CountdownAlerts.sync(active)
     }
 
     /// 專注中換標籤，紀錄會歸在最後選的標籤。
@@ -74,7 +71,7 @@ final class FocusController {
         }
     }
 
-    /// 暫停或繼續。暫停時取消倒數的通知（時間凍結了），繼續時依剩餘時間重新排。
+    /// 暫停或繼續。暫停時取消倒數的提醒（時間凍結了），繼續時依剩餘時間重新排。
     func togglePause() {
         guard let active = timer.active else { return }
         pauseToggles += 1
@@ -83,18 +80,13 @@ final class FocusController {
             timer.resume()
             guard let resumed = timer.active else { return }
             LiveActivityController.update(for: resumed)
-            if case .countdown(let planned) = resumed.mode, let end = resumed.plannedEnd, end > .now {
-                Task {
-                    await CountdownNotifier.shared.schedule(at: end, planned: planned)
-                }
-            }
         } else {
             timer.pause()
-            CountdownNotifier.shared.cancel()
             if let paused = timer.active {
                 LiveActivityController.update(for: paused)
             }
         }
+        CountdownAlerts.sync(timer.active)
     }
 
     func endTapped(context: ModelContext) {
@@ -102,7 +94,7 @@ final class FocusController {
         stops += 1
 
         // 不管提早結束、剛好到、還是超時，已經過的時間都照樣存。
-        CountdownNotifier.shared.cancel()
+        CountdownAlerts.sync(nil)
         LiveActivityController.end()
         let finished = timer.end(at: .now)
         otherDevices.publish(nil)
@@ -115,7 +107,7 @@ final class FocusController {
     func abort() {
         guard timer.active != nil else { return }
         stops += 1
-        CountdownNotifier.shared.cancel()
+        CountdownAlerts.sync(nil)
         LiveActivityController.end()
         timer.clear()
         otherDevices.publish(nil)
@@ -130,6 +122,18 @@ final class FocusController {
         if !timer.isRunning {
             LiveActivityController.end()
         }
+        // 鬧鐘權限在系統設定被撤掉：開關跟著關掉，這次倒數改用通知。
+        if UserDefaults.standard.bool(forKey: DenAlarm.modeKey), !DenAlarm.isAuthorized {
+            UserDefaults.standard.set(false, forKey: DenAlarm.modeKey)
+            CountdownAlerts.sync(timer.active)
+        }
+    }
+
+    /// 鬧鐘畫面按了 `End`。只結束發出那個鬧鐘的那次專注。
+    func endFromAlarm(sessionStart: Double, context: ModelContext) {
+        guard let active = timer.active,
+              active.startedAt.timeIntervalSinceReferenceDate == sessionStart else { return }
+        endTapped(context: context)
     }
 
     // MARK: 寵物

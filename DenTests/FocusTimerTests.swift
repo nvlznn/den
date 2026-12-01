@@ -11,6 +11,19 @@ struct FocusTimerTests {
         defaults = UserDefaults(suiteName: "FocusTimerTests-\(UUID().uuidString)")!
     }
 
+    // MARK: 提醒
+
+    @Test func alertDateOnlyForRunningCountdownBeforeItEnds() throws {
+        let timer = FocusTimer(defaults: defaults)
+        timer.start(.countdown(planned: 600), at: start)
+        let running = try #require(timer.active)
+
+        #expect(CountdownAlerts.alertDate(for: running, now: start) == start.addingTimeInterval(600))
+        #expect(CountdownAlerts.alertDate(for: running, now: start.addingTimeInterval(600)) == nil)
+        #expect(CountdownAlerts.alertDate(for: running.pausing(at: start), now: start) == nil)
+        #expect(CountdownAlerts.alertDate(for: nil, now: start) == nil)
+    }
+
     // MARK: 正計時
 
     @Test func stopwatchElapsedComesFromTimestamp() throws {

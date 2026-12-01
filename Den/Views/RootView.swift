@@ -30,6 +30,7 @@ struct RootView: View {
     @AppStorage("onboardingGuidePending") private var guidePending = false
 
     @AppStorage("selectedTagID") private var selectedTagID = ""
+    @AppStorage(DenAlarm.endRequestKey) private var alarmEndRequest = 0.0
 
     var body: some View {
         @Bindable var controller = controller
@@ -160,6 +161,12 @@ struct RootView: View {
                 controller.sceneBecameActive()
                 mergeDuplicateTags()
             }
+        }
+        // 鬧鐘畫面的 `End`：app 可能是被它叫起來的，所以一開始也要看一次。
+        .onChange(of: alarmEndRequest, initial: true) { _, sessionStart in
+            guard sessionStart != 0 else { return }
+            alarmEndRequest = 0
+            controller.endFromAlarm(sessionStart: sessionStart, context: modelContext)
         }
         // iCloud 同步進來新資料時
         .onReceive(NotificationCenter.default.publisher(for: .NSPersistentStoreRemoteChange).receive(on: RunLoop.main)) { _ in
