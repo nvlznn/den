@@ -282,20 +282,33 @@ final class SocialStore {
     }
 
     /// 正在讀書、暫停或沒在讀。只有同一個房間的人看得到。跟上次一樣就不寫。
-    func publishStatus(_ session: ActiveSession?) async {
+    ///
+    /// 有給 `stats` 就跟時數寫進同一筆、一次存檔：按 End 時「不在讀了」和「多了這段時數」同時出現，
+    /// 房間裡別人看到的時間才不會先往回掉再補上。
+    func publishStatus(_ session: ActiveSession?, stats: PublicStats? = nil, characterID: String? = nil) async {
         #if DEBUG
         if isPreview { return }
         #endif
         guard phase == .ready, let me else { return }
         let status = FocusStatus(focusStart: session?.effectiveStart, pausedAt: session?.pausedAt)
-        guard status != lastPublishedStatus else { return }
+        let statsChanged = stats.map { $0 != lastPublished || (characterID ?? lastPublishedCharacter) != lastPublishedCharacter } ?? false
+        guard status != lastPublishedStatus || statsChanged else { return }
         let record = CKRecord(recordType: "Profile", recordID: CKRecord.ID(recordName: me.id))
         record["focusStart"] = status.focusStart
         record["pausedAt"] = status.pausedAt
+        if let stats, statsChanged {
+            Self.write(stats: stats, characterID: characterID ?? me.characterID, to: record)
+        }
         do {
             try await save(record)
             lastPublishedStatus = status
             self.me?.status = status
+            if let stats, statsChanged {
+                lastPublished = stats
+                lastPublishedCharacter = characterID ?? me.characterID
+                self.me?.stats = stats
+                self.me?.characterID = characterID ?? me.characterID
+            }
         } catch {
             // 下次狀態改變或回到前景時再試。
         }

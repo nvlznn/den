@@ -188,8 +188,12 @@ struct RootView: View {
             }
         }
         // 正在讀書、暫停或結束：同房間的人靠這個決定角色在哪一區。
+        // 時數直接從資料庫讀：按 End 時剛存的那段已經在裡面了（@Query 可能還沒更新），跟狀態一起傳。
         .onChange(of: controller.timer.active, initial: true) { _, active in
-            Task { await social.publishStatus(active) }
+            let latest = (try? modelContext.fetch(FetchDescriptor<FocusSession>())) ?? sessions
+            let stats = SocialSnapshot.stats(sessions: latest, boundary: DayBoundary(hour: dayStartHour))
+            let character = SocialSnapshot.characterID(libraries: libraries, selected: characterID)
+            Task { await social.publishStatus(active, stats: stats, characterID: character) }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
