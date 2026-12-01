@@ -50,8 +50,8 @@ func canvas(_ file:String,_ darkMode:Bool=false,_ body:()->Void){
 }
 canvas("01-choose-your-egg"){
  heading("Big journeys.\nLittle eggs.","Choose your first companion.")
- panel(92,326,192,199);sprite("egg.white","idle",119,345,9)
- panel(319,326,192,199);sprite("egg.black","idle",346,345,9)
+ panel(92,326,192,199);sprite("egg.white","idle",124,338,8)
+ panel(319,326,192,199);sprite("egg.black","idle",351,338,8)
  txt("White Egg",92,481,192,18,ink,.semibold);txt("Black Egg",319,481,192,18,ink,.semibold)
  phone("01-focus",134,557,335)
 }
@@ -59,65 +59,56 @@ canvas("02-hatch-a-friend"){
  heading("A little focus.\nA new friend.","Hatch a surprise at level 1.")
  panel(102,335,154,160);sprite("egg.white","idle",120,351,7)
  txt("→",263,380,77,46,muted,.semibold)
- panel(348,335,154,160);sprite("mochi","happy",366,351,7)
+ panel(348,335,154,160);sprite("raymii","happy",366,351,7)
  phone("03-celebration",134,522,335)
 }
 canvas("03-focus-together",true){
  heading("Better with\na little friend.","Keep each other company.",true)
  phone("02-focusing",134,400,335)
 }
-canvas("04-no-pressure"){
- heading("No streaks.\nNo pressure.","Your pace. Your little happy place.")
- phone("01-focus",134,400,335)
+canvas("04-study-rooms",true){
+ heading("Study rooms.\nStudy together.","Watch your friends walk in to study.",true)
+ phone("04-room",134,400,335)
 }
-canvas("05-collect-companions"){
- heading("Small friends.\nBig collection.","Who will hatch next?")
- let ids=["fangfang","mochi","doudou","drop","orb","cloud"]
+canvas("05-swipe-to-your-room"){
+ heading("Swipe to\nyour room.","See who's focusing while you focus.")
+ phone("05-room-focus",134,400,335)
+}
+canvas("06-friends"){
+ heading("Friends who\nfocus too.","Add friends by ID or QR code.")
+ phone("06-friends",134,400,335)
+}
+canvas("07-collect-companions"){
+ heading("Small friends.\nBig collection.","17 friends to hatch. Who's next?")
+ // All characters, plus the two eggs and a mystery tile.
+ let ids=["raymii","fangfang","pingu","mochi","poopy","doudou","chikko","drop","nova","cloud","fluff","orb","mushii","suckii","twinkle","penny","bun","egg.white","egg.black"]
  for(i,id) in ids.enumerated(){
-  let x=CGFloat(i%3)*177+40;let y=CGFloat(i/3)*214+370
-  panel(x,y,169,184);sprite(id,"happy",x+36,y+20,6)
-  txt(sprites[id]!["name"] as! String,x,y+143,169,18,ink,.semibold)
+  let x=CGFloat(i%4)*134+33;let y=CGFloat(i/4)*162+330
+  panel(x,y,126,150);sprite(id,id.hasPrefix("egg") ? "idle" : "happy",x+15,y+12,6)
+  txt(sprites[id]!["name"] as! String,x,y+117,126,15,ink,.semibold)
  }
- // Eggs reinforce discovery while leaving the collection tiles clear.
- sprite("egg.white","idle",179,956,5,muted)
- sprite("egg.black","idle",344,956,5,muted)
- txt("Collect at your own pace.",100,1070,403,21,muted,.medium)
+ let x=CGFloat(19%4)*134+33;let y=CGFloat(19/4)*162+330
+ panel(x,y,126,150);txt("?",x,y+30,126,64,muted,.heavy)
 }
-canvas("06-focus-at-a-glance"){
- heading("Your focus.\nAll in one place.","A clearer picture of how you spend your time.")
- // Two true-to-app chart cards, composed from the six-tag demo dataset.
- box(34,329,535,428,31,col("202120"));txt("FOCUS TIME",58,350,487,16,muted,.bold,false)
- txt("September 2026",58,382,487,23,cream,.semibold,false)
- let vals:[CGFloat]=[4.7,3.8,1.0,4.0,2.9,4.6,2.1,3.5,3.9,1.3,2.5,4.7,3.8,1.0,4.0,2.9,4.6,2.1,3.5,3.9,1.3,2.5,4.7,3.8,1.0,4.0,2.9,4.6,2.1,3.5]
- let bx:CGFloat=83, by:CGFloat=444, bw:CGFloat=440, bh:CGFloat=225, gap:CGFloat=4
- for g in 0..<4 {let gy=by+CGFloat(g)*bh/3;col("3A4038").setStroke();let p=NSBezierPath();p.move(to:NSPoint(x:bx,y:gy));p.line(to:NSPoint(x:bx+bw,y:gy));p.lineWidth=0.7;p.stroke()}
- for(i,v) in vals.enumerated(){let x=bx+CGFloat(i)*(bw/30)+gap/2;let h=CGFloat(v/6)*bh;box(x,by+bh-h,bw/30-gap,h,3,col("A6B58D"))}
- txt("1",bx-4,680,32,13,muted,.medium);txt("8",bx+CGFloat(7)*bw/30-10,680,32,13,muted,.medium);txt("15",bx+CGFloat(14)*bw/30-13,680,38,13,muted,.medium);txt("22",bx+CGFloat(21)*bw/30-13,680,38,13,muted,.medium);txt("29",bx+CGFloat(28)*bw/30-13,680,38,13,muted,.medium)
- box(34,779,535,482,31,col("202120"));txt("TAGS",58,801,487,16,muted,.bold,false)
- txt("95 hr 20 min",58,831,487,29,cream,.bold,false)
- let colors=["0A84FF","FF5A00","00A87A","E69A00","EB438B","17B719"]
- let names=["Study","Deep Work","Writing","Reading","Creative","Languages"]
- let mins:[CGFloat]=[1510,1430,1055,900,525,300]
- let centerX:CGFloat=175; let centerY:CGFloat=1053; let radius:CGFloat=84
- var angle:CGFloat = -.pi/2
- for(i,value) in mins.enumerated(){let sweep=value/5720 * 2 * CGFloat.pi;let path=NSBezierPath();path.lineWidth=23;path.lineCapStyle = .butt;path.appendArc(withCenter:NSPoint(x:centerX,y:centerY),radius:radius,startAngle:angle * 180 / CGFloat.pi,endAngle:(angle+sweep) * 180 / CGFloat.pi,clockwise:false);col(colors[i]).setStroke();path.stroke();angle += sweep}
- txt("95h",centerX-45,1041,90,21,cream,.bold)
- for i in 0..<6 {let y=925+CGFloat(i)*48;box(306,y+6,12,12,6,col(colors[i]));txt(names[i],329,y,155,17,cream,.medium,false);txt(["26%","25%","18%","16%","9%","5%"][i],486,y,57,17,muted,.semibold,false)}
+canvas("08-focus-at-a-glance",true){
+ heading("Your focus.\nAt a glance.","Day, week and month heatmaps.",true)
+ phone("07-stats-week",134,400,335)
 }
-canvas("07-widgets",true){
+canvas("09-widgets",true){
  heading("Little friends.\nRight here.","Home Screen & Lock Screen widgets.",true)
  // Faithful promotional compositions of the current widget families.
- box(42,365,519,240,32,col("222422"));panel(57,380,211,210);sprite("mochi","idle",75,397,11);txt("Lv 6",69,391,80,16,ink,.bold,false)
- txt("1 hr 40 min",288,416,253,32,cream,.bold,false);txt("3 sessions",288,464,230,20,green,.medium,false);box(290,528,237,6,3,col("474D43"));box(290,528,139,6,3,green)
- box(42,635,247,277,32,col("222422"));panel(58,650,215,182);sprite("fangfang","idle",86,655,10);txt("1 hr 40 min",57,850,215,24,cream)
- box(317,635,244,277,32,col("222422"));panel(332,650,214,182);sprite("cloud","idle",359,655,10);txt("3 sessions",333,850,213,24,cream)
+ box(42,365,519,240,32,col("222422"));panel(57,380,211,210);sprite("raymii","idle",82,416,10);txt("Lv 18",69,391,80,16,ink,.bold,false)
+ txt("1 hr 35 min",288,416,253,32,cream,.bold,false);txt("2 sessions",288,464,230,20,green,.medium,false);box(290,528,237,6,3,col("474D43"));box(290,528,180,6,3,green)
+ box(42,635,247,277,32,col("222422"));panel(58,650,215,182);sprite("pingu","idle",86,655,10);txt("1 hr 35 min",57,850,215,24,cream)
+ box(317,635,244,277,32,col("222422"));panel(332,650,214,182);sprite("fluff","idle",359,655,10);txt("2 sessions",333,850,213,24,cream)
  txt("9:41",65,958,473,107,cream,.medium)
- box(81,1095,132,132,66,col("354131"));sprite("mochi","idle",111,1099,4.5,cream);txt("1:40",100,1181,95,22,cream)
- box(238,1095,284,132,27,col("354131"));sprite("fangfang","idle",252,1125,5,cream);txt("1 hr 40 min",347,1124,165,23,cream,.bold,false);txt("3 sessions",347,1162,165,17,green,.medium,false)
+ box(81,1095,132,132,66,col("354131"));sprite("chikko","idle",104,1099,4.5,cream);txt("1:35",100,1181,95,22,cream)
+ box(238,1095,284,132,27,col("354131"));sprite("raymii","idle",252,1125,5,cream);txt("1 hr 35 min",347,1124,165,23,cream,.bold,false);txt("2 sessions",347,1162,165,17,green,.medium,false)
 }
 // Contact sheet, kept outside the upload folder.
 let files=try! FileManager.default.contentsOfDirectory(at:out.appendingPathComponent("screenshots"),includingPropertiesForKeys:nil).filter{$0.pathExtension=="png"}.sorted{$0.lastPathComponent<$1.lastPathComponent}
-let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:2167,pixelsHigh:720,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
-NSGraphicsContext.current=NSGraphicsContext(bitmapImageRep:rep);box(0,0,2167,720,0,col("D8DDCC"))
+let sheetWidth=files.count*307+25
+let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:sheetWidth,pixelsHigh:720,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+NSGraphicsContext.current=NSGraphicsContext(bitmapImageRep:rep);box(0,0,CGFloat(sheetWidth),720,0,col("D8DDCC"))
 for(i,f) in files.enumerated(){NSImage(contentsOf:f)!.draw(in:NSRect(x:CGFloat(i)*307+16,y:40,width:291,height:633))}
 try! rep.representation(using:.png,properties:[:])!.write(to:out.appendingPathComponent("overview.png"))

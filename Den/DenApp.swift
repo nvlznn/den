@@ -16,16 +16,26 @@ struct DenApp: App {
     private let modelContainer: ModelContainer
 
     init() {
+        #if DEBUG
+        if ScreenshotDemo.isOn { ScreenshotDemo.prepareDefaults() }
+        #endif
         // 要在其他設定被寫入之前判斷這台裝置是不是從舊版更新上來的。
         SharedLevelNotice.prepare()
         CountdownNotifier.shared.becomeDelegate()
         SettingsSync.start()
         let social = SocialStore()
         _social = State(initialValue: social)
-        _rooms = State(initialValue: RoomStore(social: social))
+        let rooms = RoomStore(social: social)
+        _rooms = State(initialValue: rooms)
         Self.resetLiveActivityToGlassOnce()
         let (container, usesCloud) = Self.makeModelContainer()
         modelContainer = container
+        #if DEBUG
+        if ScreenshotDemo.isOn {
+            ScreenshotDemo.seed(container.mainContext)
+            ScreenshotDemo.startSocial(social, rooms: rooms)
+        }
+        #endif
         _cloudSync = State(initialValue: CloudSyncMonitor(usesCloud: usesCloud, containerID: Self.cloudContainerID))
     }
 
@@ -56,6 +66,11 @@ struct DenApp: App {
     /// 回傳的 `usesCloud` 表示這次是不是真的接上了 iCloud。
     private static func makeModelContainer() -> (ModelContainer, usesCloud: Bool) {
         let schema = Schema([FocusSession.self, FocusTag.self, CharacterLibrary.self, FocusContribution.self, EggPurchase.self])
+        #if DEBUG
+        if ScreenshotDemo.isOn, let demo = try? ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)) {
+            return (demo, false)
+        }
+        #endif
         let cloud = ModelConfiguration(schema: schema, cloudKitDatabase: .private(cloudContainerID))
         if let container = try? ModelContainer(for: schema, configurations: cloud) {
             return (container, true)

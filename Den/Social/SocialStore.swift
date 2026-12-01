@@ -46,6 +46,9 @@ final class SocialStore {
     private(set) var outgoing: Set<String> = []
     private(set) var blocked: [BlockedPerson] = []
     private(set) var isRefreshing = false
+    #if DEBUG
+    @ObservationIgnored var isPreview = false
+    #endif
     /// 從 QR code 或連結打開、等著顯示的人（檔案 ID）。Friends 分頁看到就跳出卡片。
     var linkedProfileID: String?
 
@@ -76,6 +79,9 @@ final class SocialStore {
 
     /// 找自己的檔案。打開 Friends 分頁時呼叫；啟動時只有建過檔案的人才呼叫。
     func load() async {
+        #if DEBUG
+        if isPreview { return }
+        #endif
         guard phase != .loading else { return }
         if phase != .ready { phase = .loading }
         do {
@@ -101,6 +107,9 @@ final class SocialStore {
 
     /// 重抓朋友和邀請。
     func refresh() async {
+        #if DEBUG
+        if isPreview { return }
+        #endif
         guard let myID, me != nil, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
@@ -234,6 +243,9 @@ final class SocialStore {
 
     /// 把今天、本週、等級、角色寫上去。跟上次一樣就不寫。
     func publishStats(_ stats: PublicStats, characterID: String) async {
+        #if DEBUG
+        if isPreview { return }
+        #endif
         guard phase == .ready, let me else { return }
         guard stats != lastPublished || characterID != lastPublishedCharacter else { return }
         let record = CKRecord(recordType: "Profile", recordID: CKRecord.ID(recordName: me.id))
@@ -251,6 +263,9 @@ final class SocialStore {
 
     /// 正在讀書、暫停或沒在讀。只有同一個房間的人看得到。跟上次一樣就不寫。
     func publishStatus(_ session: ActiveSession?) async {
+        #if DEBUG
+        if isPreview { return }
+        #endif
         guard phase == .ready, let me else { return }
         let status = FocusStatus(focusStart: session?.effectiveStart, pausedAt: session?.pausedAt)
         guard status != lastPublishedStatus else { return }
@@ -509,3 +524,19 @@ final class SocialStore {
         cloud.synchronize()
     }
 }
+
+#if DEBUG
+// MARK: - 開發用的假資料
+
+extension SocialStore {
+    /// 截圖用：不碰 CloudKit，直接放好自己的檔案、朋友和一個邀請。
+    func startPreview(me: FriendProfile, friends: [FriendProfile], requests: [FriendProfile]) {
+        isPreview = true
+        self.me = me
+        self.friends = friends.sorted(by: FriendProfile.byName)
+        self.requests = requests
+        phase = .ready
+    }
+}
+#endif
+

@@ -413,9 +413,9 @@ extension RoomStore {
 
     private static func previewRoom(step: Int) -> Room {
         let people: [(String, String, String, TimeInterval)] = [
-            ("ino", "Ino", "fangfang", 5.2), ("amy_lin", "Amy", "doudou", 3.8), ("kevin", "Kevin", "mochi", 2.5),
-            ("study_bot", "Study Bot", "drop", 6.1), ("mei", "小美", "cloud", 1.2), ("jason_wu", "Jason", "orb", 4.4),
-            ("yuki", "Yuki", "egg.white", 0.7), ("longname_reader", "Reader", "egg.black", 2.9),
+            ("ino", "Ino", "raymii", 5.2), ("amy_lin", "Amy", "pingu", 3.8), ("kevin", "Kevin", "chikko", 2.5),
+            ("study_bot", "Study Bot", "poopy", 6.1), ("mei", "小美", "fluff", 1.2), ("jason_wu", "Jason", "nova", 4.4),
+            ("yuki", "Yuki", "mushii", 0.7), ("longname_reader", "Reader", "egg.black", 2.9),
         ]
         var poses: [FocusStatus.Pose] = [.studying, .studying, .paused, .away, .studying, .away, .studying, .away]
         for t in 0..<step {
