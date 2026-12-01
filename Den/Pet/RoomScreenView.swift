@@ -73,13 +73,16 @@ struct RoomScreenView: View {
         var labels: [(text: [String], center: CGPoint)] = []
         for (index, member) in members.prefix(RoomRules.maxMembers).enumerated() {
             let character = PetSprites.character(id: member.characterID)
-            let (sprite, origin, showsDots) = frame(for: member, character: character, index: index, date: date)
+            var (sprite, origin, showsDots) = frame(for: member, character: character, index: index, date: date)
+            // 比 16 格寬的角色（例如 Chikko 看書時）往左移，維持在位置中間。
+            origin.x -= ((sprite.first?.count ?? PetSprites.size) - PetSprites.size) / 2
             grid.stamp(sprite, at: origin)
 
             // ID 寫在頭上，用比 LCD 格子小一半的像素畫，不對齊格子。
             let text = PixelText.render(member.handle, maxCharacters: 8)
             let top = origin.y + RoomSprites.topRow(of: sprite)
-            labels.append((text, CGPoint(x: (CGFloat(origin.x) + 8) * cell, y: CGFloat(top - 2) * cell)))
+            let middle = CGFloat(origin.x) + CGFloat(sprite.first?.count ?? PetSprites.size) / 2
+            labels.append((text, CGPoint(x: middle * cell, y: CGFloat(top - 2) * cell)))
             // 暫停時頭的右上方冒「…」，也用小像素，才不會撞到名字。
             if showsDots {
                 labels.append((RoomSprites.dots(at: date), CGPoint(x: (CGFloat(origin.x) + 15) * cell, y: CGFloat(top + 2) * cell)))

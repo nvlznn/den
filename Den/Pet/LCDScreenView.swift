@@ -55,7 +55,7 @@ struct LCDScreenView: View {
         let frame = character.frame(for: activity, at: date, happySince: pet.happySince)
         let restingY = min(Int(Double(rows) * 0.62) - PetSprites.size / 2, rows - PetSprites.size - 3)
         let petOrigin = PixelPoint(
-            x: (columns - PetSprites.size) / 2 + frame.offsetX,
+            x: (columns - (frame.sprite.first?.count ?? PetSprites.size)) / 2 + frame.offsetX,
             y: max(levelOrigin.y + LCDFont.height + 4, restingY) + frame.offsetY
         )
         grid.stamp(frame.sprite, at: petOrigin)

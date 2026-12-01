@@ -35,7 +35,8 @@ final class CharacterLibrary {
             var collection = current.collection
             let additions = PetSprites.characters.map(\.id).filter { !collection.order.contains($0) }
             if !additions.isEmpty {
-                collection.order += additions.shuffled()
+                var generator = SystemRandomNumberGenerator()
+                collection.addToDeck(additions, using: &generator)
                 current.collection = collection
                 try context.save()
             }

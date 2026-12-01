@@ -117,6 +117,22 @@ struct CharacterCollection: Codable, Equatable, Sendable {
         return id
     }
 
+    /// 新角色加進牌堆，跟還沒拿到的舊角色一起重新洗：新舊沒有先後，下一顆蛋從全部沒拿到的裡面抽。
+    /// 已經擁有的角色在同色裡的名次不動（舊版的購買紀錄是用「這個顏色的第幾隻」記的）。
+    mutating func addToDeck<G: RandomNumberGenerator>(_ ids: [String], using generator: inout G) {
+        var seen = Set(order)
+        let additions = ids.filter { EggColor.of(characterID: $0) != nil && seen.insert($0).inserted }
+        guard !additions.isEmpty else { return }
+        let owned = Set(ownedIDs)
+        var updated = order + additions
+        for color in EggColor.allCases {
+            let open = updated.indices.filter { color.characterIDs.contains(updated[$0]) && !owned.contains(updated[$0]) }
+            let shuffled = open.map { updated[$0] }.shuffled(using: &generator)
+            for (index, id) in zip(open, shuffled) { updated[index] = id }
+        }
+        order = updated
+    }
+
     /// Only records the hatch; callers decide when an egg is due.
     mutating func hatch(_ characterID: String) -> Bool {
         guard ownedIDs.contains(characterID) else { return false }

@@ -121,6 +121,16 @@
         }
       }
     },
+    "Bun" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包包"
+          }
+        }
+      }
+    },
     "Camera Unavailable" : {
       "localizations" : {
         "zh-Hant" : {
@@ -157,6 +167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更改使用者 ID"
+          }
+        }
+      }
+    },
+    "Chikko" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吱吱"
           }
         }
       }
@@ -267,6 +287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "編輯房間"
+          }
+        }
+      }
+    },
+    "Fluff" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "棉棉"
           }
         }
       }
@@ -401,6 +431,16 @@
         }
       }
     },
+    "Mushii" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "菇菇"
+          }
+        }
+      }
+    },
     "No friends to invite" : {
       "localizations" : {
         "zh-Hant" : {
@@ -471,6 +511,16 @@
         }
       }
     },
+    "Nova" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黑星"
+          }
+        }
+      }
+    },
     "Owner" : {
       "localizations" : {
         "zh-Hant" : {
@@ -491,6 +541,36 @@
         }
       }
     },
+    "Penny" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鵝鵝"
+          }
+        }
+      }
+    },
+    "Pingu" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "企企"
+          }
+        }
+      }
+    },
+    "Poopy" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "便便"
+          }
+        }
+      }
+    },
     "Profile" : {
       "localizations" : {
         "zh-Hant" : {
@@ -507,6 +587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "QR code"
+          }
+        }
+      }
+    },
+    "Raymii" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兔兔"
           }
         }
       }
@@ -721,6 +811,16 @@
         }
       }
     },
+    "Suckii" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "襪襪"
+          }
+        }
+      }
+    },
     "This Month" : {
       "localizations" : {
         "zh-Hant" : {
@@ -747,6 +847,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再試一次"
+          }
+        }
+      }
+    },
+    "Twinkle" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白星"
           }
         }
       }

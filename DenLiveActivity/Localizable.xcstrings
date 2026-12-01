@@ -128,6 +128,26 @@
         }
       }
     },
+    "Bun": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包包"
+          }
+        }
+      }
+    },
+    "Chikko": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "吱吱"
+          }
+        }
+      }
+    },
     "Countdown": {
       "localizations": {
         "zh-Hant": {
@@ -147,6 +167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "水滴"
+          }
+        }
+      }
+    },
+    "Fluff": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "棉棉"
           }
         }
       }
@@ -174,6 +204,26 @@
         }
       }
     },
+    "Mushii": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "菇菇"
+          }
+        }
+      }
+    },
+    "Nova": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黑星"
+          }
+        }
+      }
+    },
     "Orb": {
       "localizations": {
         "zh-Hant": {
@@ -194,6 +244,36 @@
         }
       }
     },
+    "Penny": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鵝鵝"
+          }
+        }
+      }
+    },
+    "Pingu": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "企企"
+          }
+        }
+      }
+    },
+    "Poopy": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "便便"
+          }
+        }
+      }
+    },
     "Puff": {
       "localizations": {
         "zh-Hant": {
@@ -204,12 +284,42 @@
         }
       }
     },
+    "Raymii": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "兔兔"
+          }
+        }
+      }
+    },
     "Stopwatch": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "正計時"
+          }
+        }
+      }
+    },
+    "Suckii": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "襪襪"
+          }
+        }
+      }
+    },
+    "Twinkle": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白星"
           }
         }
       }

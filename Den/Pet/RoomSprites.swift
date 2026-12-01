@@ -3,27 +3,46 @@ import Foundation
 /// 房間 LCD 用的新動作：走路、坐下休息（暫停時），以及頭上的「…」和寫 ID 的小字。
 ///
 /// 從每隻角色現有的影格變出來，不另外存一套圖：
-/// - 有腳的（方方、豆豆、雲雲）：走路時左右腳輪流抬起一格；坐下時腳收起來、身體往下坐。
-/// - 沒有腳的（麻糬、水滴、圓仔）：走路時一壓一彈；坐下時身體壓扁一格。
+/// - 有腳的：走路時左右腳輪流抬起一格；坐下時腳收起來、身體往下坐。
+/// - 沒有腳的：走路時一壓一彈；坐下時身體壓扁一格。
+/// 有沒有腳從待機圖判斷（見 `legs(of:)`），新角色不用另外設定。
 /// - 蛋：走路時上半部左右搖晃著滾；休息時往下沉一格。
 enum RoomSprites {
-    /// 腳在哪幾欄（第 13、14 列）。
-    private static let legs: [String: [ClosedRange<Int>]] = [
-        "fangfang": [4...5, 10...11],
-        "doudou": [5...6, 9...10],
-        "cloud": [3...3, 12...12],
-    ]
-    private static let legRows = 13...14
+    struct Legs: Equatable {
+        /// 腳佔的兩列（最底下兩列）。
+        var rows: ClosedRange<Int>
+        /// 左腳、右腳各在哪幾欄。
+        var columns: [ClosedRange<Int>]
+    }
+
+    /// 最底下兩列都剛好是兩段、每段不超過 3 格寬、位置對得上，就是兩隻腳。
+    static func legs(of sprite: [String]) -> Legs? {
+        guard let bottom = sprite.lastIndex(where: { $0.contains("#") }), bottom >= 1 else { return nil }
+        func runs(_ line: String) -> [ClosedRange<Int>] {
+            var result: [ClosedRange<Int>] = []
+            var start: Int?
+            for (index, character) in line.enumerated() {
+                if character == "#" { start = start ?? index } else if let s = start { result.append(s...(index - 1)); start = nil }
+            }
+            if let start { result.append(start...(line.count - 1)) }
+            return result
+        }
+        let lower = runs(sprite[bottom]), upper = runs(sprite[bottom - 1])
+        guard lower.count == 2, upper.count == 2,
+              lower.allSatisfy({ $0.count <= 3 }), upper.allSatisfy({ $0.count <= 3 }),
+              zip(lower, upper).allSatisfy({ $0.overlaps($1) }) else { return nil }
+        return Legs(rows: (bottom - 1)...bottom, columns: lower)
+    }
 
     /// 走路的兩格，交替播放。
     static func walk(_ character: PetCharacter) -> [[String]] {
         if character.isEgg {
             return [shear(character.idle, by: -1), shear(character.idle, by: 1)]
         }
-        if let legs = legs[character.id], legs.count == 2 {
+        if let legs = legs(of: character.idle) {
             // 抬起的那隻腳只剩上面一格。
-            return [clear(character.idle, row: legRows.upperBound, columns: legs[1]),
-                    clear(character.idle, row: legRows.upperBound, columns: legs[0])]
+            return [clear(character.idle, row: legs.rows.upperBound, columns: legs.columns[1]),
+                    clear(character.idle, row: legs.rows.upperBound, columns: legs.columns[0])]
         }
         return [character.idle, squash(character.idle)]
     }
@@ -33,8 +52,8 @@ enum RoomSprites {
         if character.isEgg {
             return [shiftDown(character.idle, by: 1), shiftDown(character.blink, by: 1)]
         }
-        if legs[character.id] != nil {
-            return [sit(character.idle), sit(character.blink)]
+        if let legs = legs(of: character.idle) {
+            return [sit(character.idle, legs: legs.rows), sit(character.blink, legs: legs.rows)]
         }
         return [squash(character.idle), squash(character.blink)]
     }
@@ -60,11 +79,12 @@ enum RoomSprites {
     }
 
     /// 拿掉腳，身體往下坐到原本腳底的位置。
-    private static func sit(_ sprite: [String]) -> [String] {
+    private static func sit(_ sprite: [String], legs: ClosedRange<Int>) -> [String] {
+        guard legs.upperBound < sprite.count else { return sprite }
         var lines = sprite
-        lines.removeSubrange(legRows)
+        lines.removeSubrange(legs)
         let blank = String(repeating: ".", count: sprite.first?.count ?? 16)
-        return Array(repeating: blank, count: legRows.count) + lines
+        return Array(repeating: blank, count: legs.count) + lines
     }
 
     /// 身體中間少一列，底部不動，看起來被壓扁。

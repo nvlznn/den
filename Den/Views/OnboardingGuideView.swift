@@ -169,10 +169,10 @@ private struct WelcomeView: View {
 
     /// 四排、每排四個，上下各兩排，相鄰的盡量不一樣。
     private static let crowd: [[String]] = [
-        ["fangfang", "egg.white", "cloud", "doudou"],
-        ["orb", "mochi", "egg.black", "drop"],
-        ["egg.black", "drop", "fangfang", "egg.white"],
-        ["mochi", "doudou", "orb", "cloud"],
+        ["fangfang", "mushii", "egg.white", "raymii"],
+        ["poopy", "mochi", "nova", "bun"],
+        ["chikko", "orb", "pingu", "drop"],
+        ["suckii", "egg.black", "fluff", "penny"],
     ]
 
     var body: some View {

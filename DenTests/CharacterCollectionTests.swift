@@ -253,9 +253,37 @@ struct CharacterCollectionTests {
         #expect(library.collection.ownedIDs.count == 2)
     }
 
-    @Test func exactlyThreeCharactersPerColorAndValidEggPixels() {
-        #expect(EggColor.white.characterIDs.count == 3)
-        #expect(EggColor.black.characterIDs.count == 3)
+    @Test func newCharactersShuffleWithUnownedOnesAndKeepOwnedPlaces() throws {
+        // 舊的牌堆：只有原本六隻，已經擁有白蛋第一隻（免費）和黑蛋第一隻（舊版購買，用名次記）。
+        var collection = CharacterCollection(shuffledIDs: ids)
+        let claimed = collection.claimFreeEgg(color: .white)
+        let free = try #require(claimed)
+        let paid = try #require(collection.nextPaidEgg(of: .black))
+        collection.paidEggs.insert(paid)
+        let paidID = try #require(collection.characterID(for: paid))
+        let ownedBefore = collection.ownedIDs
+
+        var firstDraws = Set<String>()
+        for seed in 0..<40 {
+            var copy = collection
+            var generator = SeededGenerator(seed: UInt64(seed))
+            copy.addToDeck(PetSprites.characters.map(\.id), using: &generator)
+            #expect(Set(copy.order) == Set(PetSprites.characters.map(\.id)))
+            #expect(copy.order.count == PetSprites.characters.count)
+            #expect(copy.ownedIDs == ownedBefore)
+            #expect(copy.characterID(for: paid) == paidID)
+            #expect(copy.ownedIDs.contains(free))
+            if let next = copy.nextSlot(of: .white), let id = copy.characterID(for: next) { firstDraws.insert(id) }
+        }
+        // 下一顆白蛋有時是新角色、有時是舊角色，沒有固定順序。
+        #expect(firstDraws.contains { ["mochi", "drop", "cloud"].contains($0) })
+        #expect(firstDraws.contains { !["mochi", "drop", "cloud"].contains($0) })
+    }
+
+    @Test func eggPoolsCoverEveryCharacterAndEggPixelsAreValid() {
+        #expect(EggColor.white.characterIDs.count == 9)
+        #expect(EggColor.black.characterIDs.count == 8)
+        #expect(Set(EggColor.white.characterIDs).isDisjoint(with: EggColor.black.characterIDs))
         #expect(Set(EggColor.allCases.flatMap(\.characterIDs)) == Set(PetSprites.characters.map(\.id)))
         for egg in [PetSprites.whiteEgg, PetSprites.blackEgg] {
             for frame in [egg.idle, egg.blink, egg.study1, egg.study2, egg.sleep, egg.happy] {
@@ -264,7 +292,7 @@ struct CharacterCollectionTests {
             }
             #expect(egg.isEgg)
         }
-        #expect(EggSlot.all.count == 6)
+        #expect(EggSlot.all.count == 17)
         #expect(EggSlot(productID: "dev.noky.den.egg.white.2")?.color == .white)
         #expect(EggSlot(productID: "unknown") == nil)
     }
@@ -292,3 +320,17 @@ struct FocusContributionTests {
         #expect(try context.fetchCount(FetchDescriptor<FocusContribution>()) == 1)
     }
 }
+
+/// 測試用：固定種子的亂數，結果可以重現。
+struct SeededGenerator: RandomNumberGenerator {
+    private var state: UInt64
+    init(seed: UInt64) { state = seed &+ 0x9E37_79B9_7F4A_7C15 }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
