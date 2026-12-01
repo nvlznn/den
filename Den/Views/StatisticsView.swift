@@ -2,29 +2,31 @@ import Charts
 import SwiftData
 import SwiftUI
 
-/// 「Statistics」分頁：日、週、月、年的專注數據。
+/// 「Statistics」分頁：日、週、月的專注數據。上方的熱力圖選期間，下面跟著那段期間。
 struct StatisticsView: View {
     @Query private var sessions: [FocusSession]
 
     @AppStorage(DayBoundary.key, store: DayBoundary.store) private var dayStartHour = DayBoundary.defaultHour
     @State private var range = StatsRange(period: .day, containing: DayBoundary.current.shift(.now))
+    @State private var page = StatsPage(period: .day, containing: DayBoundary.current.shift(.now))
 
     private var boundary: DayBoundary { DayBoundary(hour: dayStartHour) }
 
-    private var stats: FocusStats {
+    private var items: [FocusStats.Item] {
         let boundary = boundary
-        let items = sessions.map {
+        return sessions.map {
             FocusStats.Item(
                 startedAt: boundary.shift($0.startedAt),
                 duration: $0.duration,
                 tagName: $0.displayTagName
             )
         }
-        return FocusStats(items: items, range: range, now: boundary.shift(.now))
     }
 
     var body: some View {
-        let stats = stats
+        let items = items
+        let now = boundary.shift(.now)
+        let stats = FocusStats(items: items, range: range, now: now)
 
         NavigationStack {
             List {
@@ -36,12 +38,22 @@ struct StatisticsView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-
-                    periodNavigator
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
+
+                Section {
+                    HeatmapView(
+                        page: page,
+                        cells: page.cells(items: items),
+                        selected: range,
+                        now: now,
+                        onSelect: { range = StatsRange(period: page.period, containing: $0) },
+                        onShift: shiftPage
+                    )
+                    .padding(.vertical, 8)
+                }
 
                 Section("Overview") {
                     LabeledContent("Sessions", value: "\(stats.totalSessions)")
@@ -51,8 +63,8 @@ struct StatisticsView: View {
                 if let title = StatsFormat.summaryTitle(range.period) {
                     Section(title) {
                         VStack(spacing: 16) {
-                            FocusDaysView(stats: stats)
-                            if range.period != .year {
+                            if range.period == .week {
+                                FocusDaysView(stats: stats)
                                 Divider()
                             }
                             StatsGrid(stats: stats)
@@ -78,7 +90,7 @@ struct StatisticsView: View {
         }
     }
 
-    /// 換單位時停在包含「現在看的這段期間開頭」的那一段；看的是本期就留在今天。
+    /// 換單位時停在包含「現在看的這段期間開頭」的那一格；看的是本期就留在今天。
     private var period: Binding<StatsPeriod> {
         Binding {
             range.period
@@ -86,13 +98,93 @@ struct StatisticsView: View {
             let now = boundary.shift(.now)
             let anchor = range.contains(now) ? now : range.interval.start
             range = StatsRange(period: newPeriod, containing: anchor)
+            page = StatsPage(period: newPeriod, containing: anchor)
         }
     }
 
-    private var periodNavigator: some View {
+    /// 換頁後選那一頁已經過的最後一格（看的是本期就是今天、這週、這個月）。
+    private func shiftPage(by count: Int) {
+        page = page.shifted(by: count)
+        if let start = page.latestCell(atOrBefore: boundary.shift(.now)) {
+            range = StatsRange(period: page.period, containing: start)
+        }
+    }
+}
+
+// MARK: - Heatmap
+
+/// 一頁的格子，顏色越深專注越久。Day 照日曆排、Week 5 欄、Month 4 欄。
+private struct HeatmapView: View {
+    let page: StatsPage
+    let cells: [FocusStats.Bucket]
+    let selected: StatsRange
+    let now: Date
+    let onSelect: (Date) -> Void
+    let onShift: (Int) -> Void
+
+    private var columns: Int {
+        switch page.period {
+        case .day: 7
+        case .week: 5
+        case .month: 4
+        }
+    }
+
+    /// Day 的第一天前面補空格，對齊星期。
+    private var slots: [FocusStats.Bucket?] {
+        guard page.period == .day, let first = cells.first else { return cells }
+        let calendar = Calendar.current
+        let blanks = (calendar.component(.weekday, from: first.start) - calendar.firstWeekday + 7) % 7
+        return Array(repeating: nil, count: blanks) + cells
+    }
+
+    var body: some View {
+        let slots = slots
+        let peak = cells.map(\.duration).max() ?? 0
+
+        VStack(spacing: 12) {
+            navigator
+
+            // 最多六列，直接排好，放在 List 裡高度才不會跳。
+            Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+                if page.period == .day {
+                    GridRow {
+                        ForEach(StatsFormat.weekdayInitials(), id: \.offset) { item in
+                            Text(item.element)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                ForEach(0..<((slots.count + columns - 1) / columns), id: \.self) { row in
+                    GridRow {
+                        ForEach(0..<columns, id: \.self) { column in
+                            let index = row * columns + column
+                            if index < slots.count, let cell = slots[index] {
+                                HeatCell(
+                                    period: page.period,
+                                    cell: cell,
+                                    level: StatsPage.heatLevel(cell.duration, peak: peak),
+                                    isSelected: selected.period == page.period && selected.interval.start == cell.start,
+                                    isFuture: cell.start > now
+                                ) {
+                                    onSelect(cell.start)
+                                }
+                            } else {
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var navigator: some View {
         HStack {
             Button {
-                range = range.shifted(by: -1)
+                onShift(-1)
             } label: {
                 Image(systemName: "chevron.left")
             }
@@ -100,29 +192,75 @@ struct StatisticsView: View {
 
             Spacer()
 
-            Text(StatsFormat.rangeTitle(range))
+            Text(StatsFormat.pageTitle(page))
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
 
             Spacer()
 
             Button {
-                range = range.shifted(by: 1)
+                onShift(1)
             } label: {
                 Image(systemName: "chevron.right")
             }
             .accessibilityLabel("Next")
-            .disabled(range.interval.end > boundary.shift(.now))
+            .disabled(page.interval.end > now)
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
-        .padding(.vertical, 8)
+    }
+}
+
+private struct HeatCell: View {
+    let period: StatsPeriod
+    let cell: FocusStats.Bucket
+    let level: Int
+    let isSelected: Bool
+    let isFuture: Bool
+    let action: () -> Void
+
+    /// 同一個主色由淺到深分 4 級；沒專注是淺灰。
+    private var fill: Color {
+        switch level {
+        case 0: Color(.tertiarySystemFill)
+        case 1: Color.accentColor.opacity(0.25)
+        case 2: Color.accentColor.opacity(0.5)
+        case 3: Color.accentColor.opacity(0.75)
+        default: Color.accentColor
+        }
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Text(StatsFormat.cellLabel(cell.start, period: period))
+                    .font(period == .day ? .footnote.weight(.semibold) : .subheadline.weight(.semibold))
+                Text(cell.duration > 0 ? StatsFormat.shortDuration(cell.duration) : " ")
+                    .font(.caption2)
+                    .monospacedDigit()
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(isFuture ? Color(.tertiaryLabel) : level >= 3 ? Color.white : Color.primary)
+            .frame(maxWidth: .infinity, minHeight: period == .day ? 44 : 52)
+            .background(isFuture ? Color.clear : fill, in: RoundedRectangle(cornerRadius: 6))
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary, lineWidth: 2)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isFuture)
+        .accessibilityLabel(StatsFormat.cellAccessibility(cell, period: period))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
 // MARK: - Focus Days
 
-/// 週：七個圓圈；月：完整月曆。有專注的日子實心，下面顯示時長，今天下面有一個小點。年不顯示。
+/// 週的七個圓圈。有專注的日子實心，下面顯示時長，今天下面有一個小點。
 private struct FocusDaysView: View {
     let stats: FocusStats
 
@@ -145,10 +283,7 @@ private struct FocusDaysView: View {
                 }
             }
 
-        case .month:
-            MonthGrid(days: stats.days)
-
-        case .day, .year:
+        case .day, .month:
             EmptyView()
         }
     }
@@ -168,57 +303,6 @@ private struct DayCaption: View {
             Circle()
                 .fill(Calendar.current.isDate(day.start, inSameDayAs: DayBoundary(hour: dayStartHour).shift(.now)) ? Color.accentColor : Color.clear)
                 .frame(width: 5, height: 5)
-        }
-    }
-}
-
-private struct MonthGrid: View {
-    let days: [FocusStats.Bucket]
-
-    var body: some View {
-        let calendar = Calendar.current
-        let leadingBlanks = days.first.map {
-            (calendar.component(.weekday, from: $0.start) - calendar.firstWeekday + 7) % 7
-        } ?? 0
-
-        // The month has at most six rows. Eager rows keep its height stable inside List.
-        VStack(spacing: 10) {
-            HStack(spacing: 0) {
-                ForEach(StatsFormat.weekdayInitials(), id: \.offset) { item in
-                    Text(item.element)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            ForEach(0..<((leadingBlanks + days.count + 6) / 7), id: \.self) { row in
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(0..<7, id: \.self) { column in
-                        let index = row * 7 + column - leadingBlanks
-                        if days.indices.contains(index) {
-                            let day = days[index]
-                            let number = calendar.component(.day, from: day.start)
-                            let isFocused = day.duration > 0
-                            VStack(spacing: 4) {
-                                Text("\(number)")
-                                    .font(.body.weight(isFocused ? .semibold : .regular))
-                                    .monospacedDigit()
-                                    .foregroundStyle(isFocused ? Color.white : Color.primary)
-                                    .frame(width: 34, height: 34)
-                                    .background {
-                                        if isFocused { Circle().fill(Color.accentColor) }
-                                    }
-                                DayCaption(day: day)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(StatsFormat.dayAccessibility(day))
-                        } else {
-                            Color.clear.frame(maxWidth: .infinity).frame(height: 34)
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -361,10 +445,6 @@ private struct DistributionChart: View {
                 AxisGridLine()
                 AxisValueLabel(format: .dateTime.day())
             }
-        case .year:
-            AxisMarks(values: .stride(by: .month)) { _ in
-                AxisValueLabel(format: .dateTime.month(.narrow), centered: true)
-            }
         }
     }
 }
@@ -458,7 +538,6 @@ enum StatsFormat {
         case .day: String(localized: "Day")
         case .week: String(localized: "Week")
         case .month: String(localized: "Month")
-        case .year: String(localized: "Year")
         }
     }
 
@@ -467,8 +546,7 @@ enum StatsFormat {
         switch period {
         case .day: nil
         case .week: String(localized: "Weekly Focus Days")
-        case .month: String(localized: "Monthly Focus Calendar")
-        case .year: String(localized: "Yearly Summary")
+        case .month: String(localized: "Monthly Summary")
         }
     }
 
@@ -477,7 +555,6 @@ enum StatsFormat {
         case .day: RecordFormat.day(range.interval.start)
         case .week: RecordFormat.weekRange(RecordWeek(containing: range.interval.start))
         case .month: monthYear.string(from: range.interval.start)
-        case .year: year.string(from: range.interval.start)
         }
     }
 
@@ -486,8 +563,45 @@ enum StatsFormat {
         switch period {
         case .day: hourFormatter.string(from: boundary.unshift(date))
         case .week, .month: RecordFormat.day(date)
-        case .year: monthYear.string(from: date)
         }
+    }
+
+    private static let monthDay = formatter("Md")
+    private static let shortMonth = formatter("MMM")
+    private static let dayNumber = formatter("d")
+
+    /// 熱力圖一頁的標題：「2025 年 12 月」、「2025 年 10–12 月」、「2025 年」。
+    static func pageTitle(_ page: StatsPage) -> String {
+        switch page.period {
+        case .day:
+            return monthYear.string(from: page.interval.start)
+        case .week:
+            let formatter = DateIntervalFormatter()
+            formatter.dateTemplate = "yMMM"
+            return formatter.string(from: page.interval.start, to: page.interval.end.addingTimeInterval(-1))
+        case .month:
+            return year.string(from: page.interval.start)
+        }
+    }
+
+    /// 格子上的字：日是「6」，週是「10/6」，月是「Oct」。
+    static func cellLabel(_ date: Date, period: StatsPeriod) -> String {
+        switch period {
+        case .day: dayNumber.string(from: date)
+        case .week: monthDay.string(from: date)
+        case .month: shortMonth.string(from: date)
+        }
+    }
+
+    static func cellAccessibility(_ cell: FocusStats.Bucket, period: StatsPeriod) -> String {
+        let name = switch period {
+        case .day: RecordFormat.day(cell.start)
+        case .week: RecordFormat.weekRange(RecordWeek(containing: cell.start))
+        case .month: monthYear.string(from: cell.start)
+        }
+        return cell.duration > 0
+            ? String(localized: "\(name), \(DurationText.hoursAndMinutes(cell.duration))")
+            : String(localized: "\(name), no focus")
     }
 
     /// 橫軸的整點標籤，例如「4」。

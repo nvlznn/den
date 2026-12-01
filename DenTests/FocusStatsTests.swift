@@ -77,19 +77,60 @@ struct FocusStatsTests {
         #expect(stats.buckets[11].duration == 38 * 60)
     }
 
-    @Test func monthAndYearBuckets() {
+    @Test func monthBuckets() {
         let month = StatsRange(period: .month, containing: date(10, 6), calendar: calendar)
         let monthStats = FocusStats(items: weekItems, range: month, now: date(10, 6, 20), calendar: calendar)
         #expect(monthStats.buckets.count == 31)
         #expect(monthStats.elapsedDays == 6)
         #expect(monthStats.totalSessions == 5)
+    }
 
-        let year = StatsRange(period: .year, containing: date(10, 6), calendar: calendar)
-        let yearStats = FocusStats(items: weekItems, range: year, now: date(10, 6, 20), calendar: calendar)
-        #expect(yearStats.buckets.count == 12)
-        #expect(yearStats.buckets[9].duration == yearStats.totalDuration)
-        #expect(yearStats.bestBucket == date(10, 1))
-        #expect(yearStats.days.count == 365)
+    // MARK: 熱力圖
+
+    @Test func dayPageIsOneMonthOfDays() {
+        let page = StatsPage(period: .day, containing: date(10, 6, 12), calendar: calendar)
+        let cells = page.cells(items: weekItems, calendar: calendar)
+        #expect(page.interval.start == date(10, 1))
+        #expect(cells.count == 31)
+        #expect(cells[3].duration == 325 * 60)
+        #expect(cells[5].duration == 66 * 60)
+        #expect(page.shifted(by: 1, calendar: calendar).interval.start == date(11, 1))
+    }
+
+    @Test func weekPageCoversThreeMonthsOfOverlappingWeeks() {
+        let page = StatsPage(period: .week, containing: date(11, 20), calendar: calendar)
+        let starts = page.cellStarts(calendar: calendar)
+        #expect(page.interval.start == date(10, 1))
+        #expect(page.interval.end == calendar.date(from: DateComponents(year: 2027, month: 1, day: 1))!)
+        // 10/1 是週四，所以第一格是 9/27 那一週；12/27 那一週跨到明年也算。
+        #expect(starts.first == date(9, 27))
+        #expect(starts.last == date(12, 27))
+        #expect(starts.count == 14)
+
+        let cells = page.cells(items: weekItems, calendar: calendar)
+        #expect(cells[1].duration == 391 * 60)
+        #expect(cells[2].duration == 600 * 60)
+
+        let next = page.shifted(by: 1, calendar: calendar)
+        #expect(next.cellStarts(calendar: calendar).first == date(12, 27))
+        #expect(page.shifted(by: -1, calendar: calendar).interval.start == date(7, 1))
+    }
+
+    @Test func monthPageIsOneYear() {
+        let page = StatsPage(period: .month, containing: date(10, 6), calendar: calendar)
+        let cells = page.cells(items: weekItems, calendar: calendar)
+        #expect(cells.count == 12)
+        #expect(cells[9].duration == weekItems.reduce(0) { $0 + $1.duration })
+        #expect(page.latestCell(atOrBefore: date(10, 6, 20), calendar: calendar) == date(10, 1))
+    }
+
+    @Test func heatLevelsCompareWithThePeak() {
+        #expect(StatsPage.heatLevel(0, peak: 100) == 0)
+        #expect(StatsPage.heatLevel(1, peak: 100) == 1)
+        #expect(StatsPage.heatLevel(25, peak: 100) == 1)
+        #expect(StatsPage.heatLevel(26, peak: 100) == 2)
+        #expect(StatsPage.heatLevel(75, peak: 100) == 3)
+        #expect(StatsPage.heatLevel(100, peak: 100) == 4)
     }
 
     @Test func pastPeriodCountsEveryDay() {

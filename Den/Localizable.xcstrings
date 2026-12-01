@@ -818,12 +818,12 @@
         }
       }
     },
-    "Monthly Focus Calendar": {
+    "Monthly Summary": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每月專注日曆"
+            "value": "每月摘要"
           }
         }
       }
@@ -1544,26 +1544,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "耶！你出現了，而且算數！"
-          }
-        }
-      }
-    },
-    "Year": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "年"
-          }
-        }
-      }
-    },
-    "Yearly Summary": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "年度摘要"
           }
         }
       }

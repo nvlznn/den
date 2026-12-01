@@ -2,7 +2,7 @@ import Foundation
 
 /// 統計頁的時間單位。
 enum StatsPeriod: String, CaseIterable, Identifiable, Sendable {
-    case day, week, month, year
+    case day, week, month
 
     var id: Self { self }
 
@@ -12,7 +12,6 @@ enum StatsPeriod: String, CaseIterable, Identifiable, Sendable {
         case .day: .day
         case .week: .weekOfYear
         case .month: .month
-        case .year: .year
         }
     }
 
@@ -21,7 +20,6 @@ enum StatsPeriod: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .day: .hour
         case .week, .month: .day
-        case .year: .month
         }
     }
 }
@@ -44,6 +42,79 @@ struct StatsRange: Hashable, Sendable {
 
     func contains(_ date: Date) -> Bool {
         interval.start <= date && date < interval.end
+    }
+}
+
+/// 統計頁上方熱力圖的一頁：Day 看一個月的每一天，Week 看三個月的每一週，Month 看一年的每個月。
+struct StatsPage: Hashable, Sendable {
+    let period: StatsPeriod
+    /// 這一頁涵蓋的月份（一個月、三個月或一年）。三個月固定是 1–3、4–6、7–9、10–12 月。
+    let interval: DateInterval
+
+    private static func months(_ period: StatsPeriod) -> Int {
+        switch period {
+        case .day: 1
+        case .week: 3
+        case .month: 12
+        }
+    }
+
+    init(period: StatsPeriod, containing date: Date, calendar: Calendar = .current) {
+        self.period = period
+        let month = calendar.dateInterval(of: .month, for: date)?.start ?? calendar.startOfDay(for: date)
+        let start: Date
+        switch period {
+        case .day:
+            start = month
+        case .week:
+            let offset = (calendar.component(.month, from: month) - 1) % 3
+            start = calendar.date(byAdding: .month, value: -offset, to: month) ?? month
+        case .month:
+            start = calendar.dateInterval(of: .year, for: date)?.start ?? month
+        }
+        let end = calendar.date(byAdding: .month, value: Self.months(period), to: start) ?? start.addingTimeInterval(31 * 24 * 3600)
+        interval = DateInterval(start: start, end: end)
+    }
+
+    func shifted(by count: Int, calendar: Calendar = .current) -> StatsPage {
+        let date = calendar.date(byAdding: .month, value: count * Self.months(period), to: interval.start) ?? interval.start
+        return StatsPage(period: period, containing: date, calendar: calendar)
+    }
+
+    /// 每一格的開始時間。週是跟這幾個月有重疊的每一週，所以跨月的那一週前後兩頁都有。
+    func cellStarts(calendar: Calendar = .current) -> [Date] {
+        let component = period.component
+        var cursor = calendar.dateInterval(of: component, for: interval.start)?.start ?? interval.start
+        var starts: [Date] = []
+        while cursor < interval.end {
+            starts.append(cursor)
+            guard let next = calendar.date(byAdding: component, value: 1, to: cursor) else { break }
+            cursor = next
+        }
+        return starts
+    }
+
+    /// 每一格的總時長，紀錄依開始時間歸格。
+    func cells(items: [FocusStats.Item], calendar: Calendar = .current) -> [FocusStats.Bucket] {
+        let starts = cellStarts(calendar: calendar)
+        var totals = Dictionary(uniqueKeysWithValues: starts.map { ($0, TimeInterval(0)) })
+        for item in items {
+            guard let start = calendar.dateInterval(of: period.component, for: item.startedAt)?.start,
+                  totals[start] != nil else { continue }
+            totals[start, default: 0] += item.duration
+        }
+        return starts.map { FocusStats.Bucket(start: $0, duration: totals[$0] ?? 0) }
+    }
+
+    /// 換頁之後要選的格子：還沒到的不能選，所以是 `now` 以前的最後一格。
+    func latestCell(atOrBefore now: Date, calendar: Calendar = .current) -> Date? {
+        cellStarts(calendar: calendar).last { $0 <= now }
+    }
+
+    /// 深淺：0 是沒專注；1–4 依跟這一頁最多的那一格相比。
+    static func heatLevel(_ duration: TimeInterval, peak: TimeInterval) -> Int {
+        guard duration > 0, peak > 0 else { return 0 }
+        return min(4, max(1, Int((duration / peak * 4).rounded(.up))))
     }
 }
 
@@ -74,7 +145,7 @@ struct FocusStats: Sendable {
     let range: StatsRange
     let totalSessions: Int
     let totalDuration: TimeInterval
-    /// 長條圖：期間內每個小時（日）、每天（週、月）、每個月（年），沒專注的也在，值為 0。
+    /// 長條圖：期間內每個小時（日）、每天（週、月），沒專注的也在，值為 0。
     let buckets: [Bucket]
     /// 期間內的每一天。
     let days: [Bucket]
@@ -89,7 +160,7 @@ struct FocusStats: Sendable {
     /// 一天中專注最多的小時（0–23）。
     let bestHour: Int?
     let bestDay: Date?
-    /// 長條圖裡專注最多的那一根（年檢視就是最好的月份）。
+    /// 長條圖裡專注最多的那一根。
     let bestBucket: Date?
     /// 依時長由多到少。
     let tags: [TagShare]
