@@ -5,6 +5,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(FocusController.self) private var controller
+    @Environment(RoomStore.self) private var roomStore
     @Query(sort: [SortDescriptor(\CharacterLibrary.createdAt), SortDescriptor(\CharacterLibrary.id)]) private var libraries: [CharacterLibrary]
     @Query private var sessions: [FocusSession]
     @Query(sort: \FocusTag.order) private var tags: [FocusTag]
@@ -54,6 +55,51 @@ struct HomeView: View {
     }
 
     var body: some View {
+        Group {
+            // 專注中有房間的話可以往左滑，看每個房間的 LCD。
+            if let active = timer.active, !roomStore.rooms.isEmpty {
+                TabView {
+                    personalPage
+                    ForEach(roomStore.rooms) { room in
+                        RoomFocusPage(room: room, session: active)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .always))
+                .indexViewStyle(.page(backgroundDisplayMode: .always))
+            } else {
+                personalPage
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                if let notice = controller.otherDevices.notice() {
+                    Text(notice)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                primaryButton
+            }
+            .padding(.bottom, 8)
+        }
+        .animation(.default, value: timer.isRunning)
+        .alert("Abort Session?", isPresented: $isConfirmingAbort) {
+            Button("Abort", role: .destructive) { controller.abort() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The time so far won’t be saved as a record.")
+        }
+        .sheet(isPresented: $isChoosingCharacter) {
+            CharacterSheet(characterID: $characterID)
+        }
+        .sheet(isPresented: $isChoosingTag) {
+            TagSheet(selectedTagID: $selectedTagID)
+        }
+        .sheet(isPresented: $isChoosingDuration) {
+            DurationSheet(minutes: $focusMinutes)
+        }
+    }
+
+    private var personalPage: some View {
         List {
             Section {
                 LCDScreenView(
@@ -105,33 +151,6 @@ struct HomeView: View {
                     }
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                if let notice = controller.otherDevices.notice() {
-                    Text(notice)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                primaryButton
-            }
-            .padding(.bottom, 8)
-        }
-        .animation(.default, value: timer.isRunning)
-        .alert("Abort Session?", isPresented: $isConfirmingAbort) {
-            Button("Abort", role: .destructive) { controller.abort() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The time so far won’t be saved as a record.")
-        }
-        .sheet(isPresented: $isChoosingCharacter) {
-            CharacterSheet(characterID: $characterID)
-        }
-        .sheet(isPresented: $isChoosingTag) {
-            TagSheet(selectedTagID: $selectedTagID)
-        }
-        .sheet(isPresented: $isChoosingDuration) {
-            DurationSheet(minutes: $focusMinutes)
         }
     }
 
@@ -403,5 +422,6 @@ private struct TagPopoverList: View {
 #Preview {
     HomeView()
         .environment(FocusController(timer: FocusTimer(defaults: UserDefaults(suiteName: "preview")!)))
+        .environment(RoomStore(social: SocialStore()))
         .modelContainer(for: [FocusSession.self, FocusTag.self], inMemory: true)
 }

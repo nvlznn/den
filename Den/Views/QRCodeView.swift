@@ -43,9 +43,11 @@ struct QRCodeView: View {
         .navigationTitle("QR Code")
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $isScanning) {
-            QRScannerSheet { id in
+            QRScannerSheet { text in
+                guard let id = SocialID.profileID(fromLink: text) else { return false }
                 isScanning = false
                 scanned = LinkedID(id: id)
+                return true
             }
         }
         .sheet(item: $scanned) { item in
@@ -53,7 +55,7 @@ struct QRCodeView: View {
         }
     }
 
-    private static func image(for text: String) -> UIImage? {
+    static func image(for text: String) -> UIImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
         filter.correctionLevel = "M"
@@ -106,11 +108,11 @@ struct LinkedPersonSheet: View {
     }
 }
 
-/// 全螢幕相機，掃到 Den 的 QR code 就回傳檔案 ID。
-private struct QRScannerSheet: View {
+/// 全螢幕相機。掃到的文字交給 `onScan`，它回傳 false（不是要的 QR code）就提示一下、繼續掃。
+struct QRScannerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    let onFound: (String) -> Void
+    let onScan: (String) -> Bool
 
     @State private var isAvailable: Bool?
     @State private var showsInvalid = false
@@ -123,11 +125,7 @@ private struct QRScannerSheet: View {
                     ProgressView()
                 case true?:
                     QRScanner { text in
-                        if let id = SocialID.profileID(fromLink: text) {
-                            onFound(id)
-                        } else {
-                            showsInvalid = true
-                        }
+                        if !onScan(text) { showsInvalid = true }
                     }
                     .ignoresSafeArea()
                 case false?:

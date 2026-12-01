@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld of %lld studying" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 人中有 %2$lld 人在讀書"
+          }
+        }
+      }
+    },
     "1–20 characters" : {
       "localizations" : {
         "zh-Hant" : {
@@ -37,6 +47,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加朋友"
+          }
+        }
+      }
+    },
+    "Add Room" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增房間"
           }
         }
       }
@@ -101,6 +121,16 @@
         }
       }
     },
+    "Can’t Join This Room" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法加入這個房間"
+          }
+        }
+      }
+    },
     "Change Display Name" : {
       "localizations" : {
         "zh-Hant" : {
@@ -121,12 +151,32 @@
         }
       }
     },
+    "Choose New Owner" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇新房主"
+          }
+        }
+      }
+    },
     "Create" : {
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立"
+          }
+        }
+      }
+    },
+    "Create Room" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立房間"
           }
         }
       }
@@ -161,12 +211,52 @@
         }
       }
     },
+    "Delete Room" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除房間"
+          }
+        }
+      }
+    },
+    "Delete Room?" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除房間？"
+          }
+        }
+      }
+    },
+    "Description" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "簡介"
+          }
+        }
+      }
+    },
     "Display Name" : {
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示名稱"
+          }
+        }
+      }
+    },
+    "Edit Room" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編輯房間"
           }
         }
       }
@@ -191,6 +281,76 @@
         }
       }
     },
+    "Invite Friends" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀請朋友"
+          }
+        }
+      }
+    },
+    "Invites" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀請"
+          }
+        }
+      }
+    },
+    "Join" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入"
+          }
+        }
+      }
+    },
+    "Join Room" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入房間"
+          }
+        }
+      }
+    },
+    "Leave" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離開"
+          }
+        }
+      }
+    },
+    "Leave Room" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離開房間"
+          }
+        }
+      }
+    },
+    "Leave Room?" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離開房間？"
+          }
+        }
+      }
+    },
     "Level" : {
       "localizations" : {
         "zh-Hant" : {
@@ -201,12 +361,42 @@
         }
       }
     },
+    "Make @%@ the Owner?" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓 @%@ 當房主？"
+          }
+        }
+      }
+    },
+    "Members" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成員"
+          }
+        }
+      }
+    },
     "More" : {
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多"
+          }
+        }
+      }
+    },
+    "No friends to invite" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有可以邀請的朋友"
           }
         }
       }
@@ -227,6 +417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有封鎖任何人"
+          }
+        }
+      }
+    },
+    "No rooms yet" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有房間"
           }
         }
       }
@@ -257,6 +457,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不能使用"
+          }
+        }
+      }
+    },
+    "Owner" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "房主"
+          }
+        }
+      }
+    },
+    "Paused" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫停中"
           }
         }
       }
@@ -351,12 +571,112 @@
         }
       }
     },
+    "Reset" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重設"
+          }
+        }
+      }
+    },
+    "Reset QR Code" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重設 QR code"
+          }
+        }
+      }
+    },
+    "Reset QR Code?" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重設 QR code？"
+          }
+        }
+      }
+    },
+    "Room Info" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "房間資訊"
+          }
+        }
+      }
+    },
+    "Room Is Full" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "房間已滿"
+          }
+        }
+      }
+    },
+    "Room Name" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "房間名稱"
+          }
+        }
+      }
+    },
+    "Room Not Found" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到房間"
+          }
+        }
+      }
+    },
+    "Rooms" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "房間"
+          }
+        }
+      }
+    },
     "Scan" : {
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "掃描"
+          }
+        }
+      }
+    },
+    "Scan QR Code" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "掃描 QR code"
+          }
+        }
+      }
+    },
+    "Send" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送出"
           }
         }
       }
@@ -377,6 +697,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "垃圾訊息"
+          }
+        }
+      }
+    },
+    "Studying" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀書中"
+          }
+        }
+      }
+    },
+    "This Month" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月"
           }
         }
       }
@@ -421,6 +761,16 @@
         }
       }
     },
+    "Up to 80 characters" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多 80 個字"
+          }
+        }
+      }
+    },
     "Use a–z, 0–9 and _" : {
       "localizations" : {
         "zh-Hant" : {
@@ -437,6 +787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用者 ID"
+          }
+        }
+      }
+    },
+    "You can be in up to 10 rooms" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多只能加入 10 個房間"
           }
         }
       }

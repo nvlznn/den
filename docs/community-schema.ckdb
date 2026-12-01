@@ -53,3 +53,43 @@ DEFINE SCHEMA
         GRANT CREATE TO "_icloud"
     );
 
+    // 讀書房間（公開資料庫）。拆法見 Den/Social/RoomModels.swift 開頭。
+    RECORD TYPE RoomConfig (
+        "___recordID" REFERENCE QUERYABLE,
+        roomID STRING QUERYABLE,
+        version INT64,
+        ownerID STRING,
+        name STRING,
+        about STRING,
+        joinCode STRING,
+        members LIST<STRING>,
+        banned LIST<STRING>,
+        deleted INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE RoomMember (
+        "___recordID" REFERENCE QUERYABLE,
+        roomID STRING QUERYABLE,
+        profileID STRING QUERYABLE,
+        joinCode STRING,
+        joinedAt TIMESTAMP,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE RoomInvite (
+        "___recordID" REFERENCE QUERYABLE,
+        roomID STRING,
+        "from" STRING,
+        "to" STRING QUERYABLE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    // Profile 新增的欄位：monthSeconds DOUBLE、monthEnds TIMESTAMP、focusStart TIMESTAMP、pausedAt TIMESTAMP。
+

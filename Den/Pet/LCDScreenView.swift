@@ -152,7 +152,7 @@ private extension PetActivity {
 }
 
 /// 一張開或關的點陣。
-private struct PixelGrid {
+struct PixelGrid {
     let columns: Int
     let rows: Int
     private var pixels: [Bool]

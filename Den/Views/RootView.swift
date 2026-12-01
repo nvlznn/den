@@ -6,7 +6,7 @@ import SwiftUI
 /// 最外層的分頁，加上不管在哪個分頁都要處理的計時事件。
 struct RootView: View {
     enum Tab: Hashable {
-        case focus, friends, statistics, settings
+        case focus, friends, rooms, statistics, settings
     }
 
     @Environment(\.modelContext) private var modelContext
@@ -18,6 +18,7 @@ struct RootView: View {
     @Environment(EggStore.self) private var store
     @Environment(CommunityFocusStore.self) private var community
     @Environment(SocialStore.self) private var social
+    @Environment(RoomStore.self) private var roomStore
     @AppStorage(DayBoundary.key, store: DayBoundary.store) private var dayStartHour = DayBoundary.defaultHour
     @Query private var sessions: [FocusSession]
     @Query private var purchases: [EggPurchase]
@@ -58,6 +59,9 @@ struct RootView: View {
                         FriendsView()
                             .tabItem { Label("Friends", systemImage: "person.2") }.tag(Tab.friends)
                             .badge(social.pendingCount)
+                        RoomsView()
+                            .tabItem { Label("Rooms", systemImage: "door.left.hand.open") }.tag(Tab.rooms)
+                            .badge(roomStore.pendingCount)
                         StatisticsView()
                             .tabItem { Label("Statistics", systemImage: "chart.pie") }.tag(Tab.statistics)
                         SettingsView()
@@ -136,6 +140,8 @@ struct RootView: View {
                 SocialSnapshot.stats(sessions: sessions, boundary: DayBoundary(hour: dayStartHour)),
                 characterID: SocialSnapshot.characterID(libraries: libraries, selected: characterID)
             )
+            // 上次沒傳成功的狀態，這裡補傳。
+            await social.publishStatus(controller.timer.active)
         }
         // 等慶祝畫面收完再問，太早會被正在關的畫面擋掉。
         .task(id: controller.pendingReview) {
@@ -173,9 +179,17 @@ struct RootView: View {
         }
         // 用內建相機掃到朋友的 QR code：切到 Friends 分頁並顯示那個人。
         .onOpenURL { url in
-            guard let id = SocialID.profileID(fromLink: url.absoluteString) else { return }
-            social.linkedProfileID = id
-            selectedTab = .friends
+            if let id = SocialID.profileID(fromLink: url.absoluteString) {
+                social.linkedProfileID = id
+                selectedTab = .friends
+            } else if let link = RoomLink(link: url.absoluteString) {
+                roomStore.linkedRoom = link
+                selectedTab = .rooms
+            }
+        }
+        // 正在讀書、暫停或結束：同房間的人靠這個決定角色在哪一區。
+        .onChange(of: controller.timer.active, initial: true) { _, active in
+            Task { await social.publishStatus(active) }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
@@ -183,7 +197,10 @@ struct RootView: View {
                 mergeDuplicateTags()
                 // 建過社交檔案的人才連線，順便更新 Friends 分頁上的邀請數。
                 if social.hasProfileFlag || social.phase == .ready {
-                    Task { await social.load() }
+                    Task {
+                        await social.load()
+                        await roomStore.load()
+                    }
                 }
             }
         }

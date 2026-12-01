@@ -140,3 +140,15 @@ World Read 也包含登入者；只有 Creator 可修改自己建立的紀錄。
    - 他的朋友列表裡會自動消失。
 5. 處理完把那筆 `Report` 刪掉。
 
+## 4. CloudKit：讀書房間
+
+新增 `RoomConfig`、`RoomMember`、`RoomInvite` 三種公開記錄，`Profile` 多了 `monthSeconds`、`monthEnds`、`focusStart`、`pausedAt`。
+
+1. 手機建一個房間、讓另一個帳號掃 QR code 加入、再邀請一次朋友，CloudKit 會在 Development 自動建出類型。
+2. Indexes 加上 **QUERYABLE**（沒加的話房間列表會是空的）：
+   - `RoomConfig.roomID`
+   - `RoomMember.roomID`、`RoomMember.profileID`
+   - `RoomInvite.to`
+3. Security Roles：三種都是 World 可讀、Authenticated 可建立、Creator 可寫。
+4. 送審前一樣要 Deploy Schema Changes 到 Production。
+

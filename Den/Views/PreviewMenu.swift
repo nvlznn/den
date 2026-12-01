@@ -12,12 +12,14 @@ struct PreviewMenu: View {
         case sessionDone = "Session Done"
         case focusLevelUp = "Level Up While Focusing"
         case focusHatch = "Hatch While Focusing"
+        case room = "Room (8 People)"
 
         var id: Self { self }
     }
 
     @State private var scenario: Scenario?
     @Environment(FocusController.self) private var controller
+    @Environment(RoomStore.self) private var roomStore
 
     var body: some View {
         List(Scenario.allCases) { scenario in
@@ -52,6 +54,17 @@ struct PreviewMenu: View {
             FocusLevelUpPreview(characterID: "fangfang", onClose: close)
         case .focusHatch:
             FocusLevelUpPreview(characterID: "egg.white", onClose: close)
+        case .room:
+            // 假房間留在 app 裡（重開才消失），開始專注後首頁往左滑也看得到。
+            NavigationStack {
+                RoomView(roomID: "PREVIEW")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(String("Close"), action: close)
+                        }
+                    }
+            }
+            .onAppear { roomStore.startPreview() }
         }
     }
 }

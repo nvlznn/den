@@ -9,7 +9,8 @@ struct DenApp: App {
     @State private var controller = FocusController(timer: FocusTimer())
     @State private var eggStore = EggStore()
     @State private var community = CommunityFocusStore()
-    @State private var social = SocialStore()
+    @State private var social: SocialStore
+    @State private var rooms: RoomStore
     @State private var cloudSync: CloudSyncMonitor
 
     private let modelContainer: ModelContainer
@@ -19,6 +20,9 @@ struct DenApp: App {
         SharedLevelNotice.prepare()
         CountdownNotifier.shared.becomeDelegate()
         SettingsSync.start()
+        let social = SocialStore()
+        _social = State(initialValue: social)
+        _rooms = State(initialValue: RoomStore(social: social))
         Self.resetLiveActivityToGlassOnce()
         let (container, usesCloud) = Self.makeModelContainer()
         modelContainer = container
@@ -33,6 +37,7 @@ struct DenApp: App {
                 .environment(eggStore)
                 .environment(community)
                 .environment(social)
+                .environment(rooms)
         }
         .modelContainer(modelContainer)
     }

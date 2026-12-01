@@ -1,0 +1,195 @@
+import Foundation
+
+/// 讀書房間的純邏輯：不碰網路，方便測試。CloudKit 的讀寫見 `RoomStore`。
+///
+/// 公開資料庫的記錄只有建立者能改，所以房間拆成幾種記錄：
+/// - `RoomConfig`：房主寫的設定（房名、簡介、加入碼、成員名單、踢掉的人）。轉讓房主時，
+///   舊房主把自己那筆的 `ownerID` 改成新房主，新房主再寫一筆新版本。只認「上一版指定的房主」寫的下一版。
+/// - `RoomMember`：每個成員自己建的一筆「我在這個房間」，帶著加入時用的加入碼。
+/// - `RoomInvite`：房主建給某個人的邀請，裡面有加入碼。
+
+enum RoomRules {
+    static let maxMembers = 8
+    static let maxRooms = 10
+    static let descriptionLength = 0...80
+
+    /// 房名跟顯示名稱同一套規則。
+    static func problem(name: String) -> HandleRules.Problem? {
+        HandleRules.problem(displayName: name)
+    }
+
+    static func problem(description: String) -> HandleRules.Problem? {
+        guard descriptionLength.contains(description.count) else { return .length }
+        return HandleRules.isInappropriate(description) ? .inappropriate : nil
+    }
+
+    /// 新的加入碼：重設 QR code 時換掉，舊的就失效。
+    static func newJoinCode() -> String {
+        String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12)).lowercased()
+    }
+}
+
+// MARK: - 連結
+
+struct RoomLink: Hashable, Sendable, Identifiable {
+    let roomID: String
+    let joinCode: String
+    var id: String { url }
+
+    var url: String { "\(SocialID.linkScheme)://room/\(roomID)/\(joinCode)" }
+
+    init(roomID: String, joinCode: String) {
+        self.roomID = roomID
+        self.joinCode = joinCode
+    }
+
+    /// 不是 Den 的房間連結就是 nil。
+    init?(link: String) {
+        guard let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme?.lowercased() == SocialID.linkScheme, url.host() == "room" else { return nil }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        guard parts.count == 2,
+              UUID(uuidString: parts[0]) != nil,
+              (8...32).contains(parts[1].count), parts[1].allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
+        roomID = parts[0].uppercased()
+        joinCode = parts[1].lowercased()
+    }
+}
+
+// MARK: - 設定
+
+struct RoomConfig: Hashable, Sendable {
+    var roomID: String
+    var version: Int
+    /// 寫這一筆的人（由 iCloud 帳號驗證過）。
+    var creatorID: String
+    /// 目前的房主。轉讓時舊房主把它改成新房主。
+    var ownerID: String
+    var name: String
+    var description: String
+    var joinCode: String
+    /// 房主確認過的成員。重設 QR code 前會把當時的成員都寫進來，他們才不會因為換碼被踢掉。
+    var members: [String]
+    var banned: [String]
+    var deleted: Bool
+
+    static func recordName(roomID: String, version: Int, creatorID: String) -> String {
+        "\(roomID)_v\(version)_\(creatorID)"
+    }
+
+    /// 從所有版本裡找出真的那一筆：第 1 版由誰建都算（房間 ID 是隨機的，猜不到）；
+    /// 之後每一版都必須由上一版指定的房主寫，而且上一版真的轉讓了（房主不是自己）。
+    static func current(of configs: [RoomConfig]) -> RoomConfig? {
+        let byVersion = Dictionary(grouping: configs, by: \.version)
+        // 第 1 版應該只有一筆；萬一有多筆，取房主就是建立者的那筆。
+        guard var current = byVersion[1]?.sorted(by: { $0.creatorID < $1.creatorID }).first else { return nil }
+        var version = 1
+        while current.ownerID != current.creatorID,
+              let next = byVersion[version + 1]?.first(where: { $0.creatorID == current.ownerID }) {
+            current = next
+            version += 1
+        }
+        return current
+    }
+}
+
+// MARK: - 成員
+
+struct RoomMemberEntry: Hashable, Sendable {
+    var roomID: String
+    var profileID: String
+    var joinCode: String
+    var joinedAt: Date
+}
+
+enum RoomMembership {
+    /// 有效成員，依加入時間排。房主一定算；其他人要在名單上或加入碼對，而且沒被踢。最多 8 人。
+    /// `entries` 要先驗證過建立者（`FriendEdge.isAuthentic` 同樣的做法）。
+    static func members(config: RoomConfig, entries: [RoomMemberEntry]) -> [RoomMemberEntry] {
+        let listed = Set(config.members)
+        let banned = Set(config.banned)
+        var seen = Set<String>()
+        let valid = entries
+            .filter { $0.roomID == config.roomID }
+            .sorted { ($0.joinedAt, $0.profileID) < ($1.joinedAt, $1.profileID) }
+            .filter { entry in
+                guard seen.insert(entry.profileID).inserted else { return false }
+                if entry.profileID == config.ownerID { return true }
+                guard !banned.contains(entry.profileID) else { return false }
+                return listed.contains(entry.profileID) || entry.joinCode == config.joinCode
+            }
+        // 房主排第一，其他人依加入時間。
+        let owner = valid.filter { $0.profileID == config.ownerID }
+        return Array((owner + valid.filter { $0.profileID != config.ownerID }).prefix(RoomRules.maxMembers))
+    }
+}
+
+// MARK: - 排行榜
+
+enum RoomPeriod: String, CaseIterable, Identifiable, Sendable {
+    case today, week, month
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .today: String(localized: "Today")
+        case .week: String(localized: "This Week")
+        case .month: String(localized: "This Month")
+        }
+    }
+
+    func seconds(of stats: PublicStats, at now: Date) -> TimeInterval {
+        switch self {
+        case .today: stats.today(at: now)
+        case .week: stats.week(at: now)
+        case .month: stats.month(at: now)
+        }
+    }
+}
+
+enum RoomRanking {
+    /// 時間多的在前；一樣多就比名字。正在讀的那一段還沒存檔，不算進去。
+    static func ranked(_ people: [FriendProfile], period: RoomPeriod, at now: Date) -> [FriendProfile] {
+        people.sorted { a, b in
+            let x = period.seconds(of: a.stats, at: now)
+            let y = period.seconds(of: b.stats, at: now)
+            return x != y ? x > y : FriendProfile.byName(a, b)
+        }
+    }
+}
+
+// MARK: - LCD 上的位置
+
+/// 房間 LCD：上面讀書區、下面休息區，每區 2 排、每排 4 個位置，8 個人都放得下。
+/// 每個人在兩區的位置一樣（同一欄、同一排），走進走出只是上下移動。
+enum RoomLayout {
+    static let columns = 72
+    static let rows = 116
+    static let perRow = 4
+    /// 每個位置寬 18 格：16 格的角色左右各留 1 格。
+    static let slotWidth = columns / perRow
+    /// 名字（小字約 3 格高）＋ 1 格空隙 ＋ 看書時最高 21 格的角色 ＋ 2 格空隙。
+    static let slotHeight = 27
+    /// 兩區之間的分隔線在第幾列。
+    static let dividerRow = 2 + slotHeight * 2 + 1
+
+    enum Zone: Hashable, Sendable {
+        case study
+        case rest
+    }
+
+    /// 第 `index` 個人在某一區時，角色的左上角（不含名字）。
+    static func origin(index: Int, zone: Zone) -> PixelPoint {
+        let column = index % perRow
+        let row = index / perRow
+        let top = zone == .study ? 2 : dividerRow + 3
+        return PixelPoint(
+            x: column * slotWidth + (slotWidth - PetSprites.size) / 2,
+            y: top + row * slotHeight + 4
+        )
+    }
+
+    static func zone(for pose: FocusStatus.Pose) -> Zone {
+        pose == .away ? .rest : .study
+    }
+}

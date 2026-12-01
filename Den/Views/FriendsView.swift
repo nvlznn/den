@@ -176,7 +176,7 @@ private struct RequestRow: View {
 // MARK: - 建立檔案
 
 /// 第一次打開 Friends 分頁：取 ID 和顯示名稱。
-private struct ProfileSetupView: View {
+struct ProfileSetupView: View {
     @Environment(SocialStore.self) private var social
     @Query private var sessions: [FocusSession]
     @Query(sort: [SortDescriptor(\CharacterLibrary.createdAt), SortDescriptor(\CharacterLibrary.id)]) private var libraries: [CharacterLibrary]

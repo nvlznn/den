@@ -52,11 +52,12 @@ final class SocialStore {
     var pendingCount: Int { requests.count }
 
     @ObservationIgnored private let container = CKContainer(identifier: DenApp.cloudContainerID)
-    @ObservationIgnored private var database: CKDatabase { container.publicCloudDatabase }
+    @ObservationIgnored var database: CKDatabase { container.publicCloudDatabase }
     @ObservationIgnored private let cloud = NSUbiquitousKeyValueStore.default
     @ObservationIgnored private var myID: String?
     @ObservationIgnored private var lastPublished: PublicStats?
     @ObservationIgnored private var lastPublishedCharacter: String?
+    @ObservationIgnored private var lastPublishedStatus: FocusStatus?
 
     private enum Key {
         static let hasProfile = "social.hasProfile"
@@ -248,6 +249,23 @@ final class SocialStore {
         }
     }
 
+    /// 正在讀書、暫停或沒在讀。只有同一個房間的人看得到。跟上次一樣就不寫。
+    func publishStatus(_ session: ActiveSession?) async {
+        guard phase == .ready, let me else { return }
+        let status = FocusStatus(focusStart: session?.effectiveStart, pausedAt: session?.pausedAt)
+        guard status != lastPublishedStatus else { return }
+        let record = CKRecord(recordType: "Profile", recordID: CKRecord.ID(recordName: me.id))
+        record["focusStart"] = status.focusStart
+        record["pausedAt"] = status.pausedAt
+        do {
+            try await save(record)
+            lastPublishedStatus = status
+            self.me?.status = status
+        } catch {
+            // 下次狀態改變或回到前景時再試。
+        }
+    }
+
     // MARK: 朋友
 
     /// 用 ID 找人。找不到、是自己、或被我封鎖都回傳 nil。
@@ -337,7 +355,7 @@ final class SocialStore {
 
     // MARK: CloudKit
 
-    private func profileID() async throws -> String {
+    func profileID() async throws -> String {
         if let myID { return myID }
         let id = SocialID.profileID(forUserRecordName: try await container.userRecordID().recordName)
         myID = id
@@ -363,12 +381,12 @@ final class SocialStore {
     }
 
     /// 只寫有設定的欄位，不用先抓下來。
-    private func save(_ record: CKRecord) async throws {
+    func save(_ record: CKRecord) async throws {
         let result = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .changedKeys)
         _ = try result.saveResults[record.recordID]?.get()
     }
 
-    private func fetch(_ id: CKRecord.ID) async throws -> CKRecord? {
+    func fetch(_ id: CKRecord.ID) async throws -> CKRecord? {
         do {
             return try await database.record(for: id)
         } catch let error as CKError where error.code == .unknownItem {
@@ -377,14 +395,25 @@ final class SocialStore {
     }
 
     private func edgeRecords(matching predicate: NSPredicate) async throws -> [CKRecord] {
+        try await query("FriendEdge", predicate)
+    }
+
+    /// 一種記錄裡符合條件的全部（自動翻頁）。
+    func query(_ recordType: String, _ predicate: NSPredicate) async throws -> [CKRecord] {
         var records: [CKRecord] = []
-        var page = try await database.records(matching: CKQuery(recordType: "FriendEdge", predicate: predicate), desiredKeys: ["from", "to"])
+        var page = try await database.records(matching: CKQuery(recordType: recordType, predicate: predicate))
         while true {
             records += page.matchResults.compactMap { try? $0.1.get() }
             guard let cursor = page.queryCursor else { break }
-            page = try await database.records(continuingMatchFrom: cursor, desiredKeys: ["from", "to"])
+            page = try await database.records(continuingMatchFrom: cursor)
         }
         return records
+    }
+
+    /// 記錄的建立者換算成檔案 ID。自己建的記錄，CloudKit 給的是預設名稱，換成自己的 ID。
+    func creatorProfileID(of record: CKRecord) -> String? {
+        guard let name = record.creatorUserRecordID?.recordName else { return nil }
+        return name == CKCurrentUserDefaultName ? myID : SocialID.profileID(forUserRecordName: name)
     }
 
     private func edges(matching predicate: NSPredicate) async throws -> [FriendEdge] {
@@ -402,7 +431,7 @@ final class SocialStore {
     }
 
     /// 已經刪掉檔案的人直接略過。
-    private func profiles(ids: Set<String>) async throws -> [FriendProfile] {
+    func profiles(ids: Set<String>) async throws -> [FriendProfile] {
         guard !ids.isEmpty else { return [] }
         var found: [FriendProfile] = []
         let all = Array(ids)
@@ -427,14 +456,17 @@ final class SocialStore {
             todayEnds: record["todayEnds"] as? Date ?? .distantPast,
             weekSeconds: (record["weekSeconds"] as? NSNumber)?.doubleValue ?? 0,
             weekEnds: record["weekEnds"] as? Date ?? .distantPast,
-            level: (record["level"] as? NSNumber)?.intValue ?? 0
+            level: (record["level"] as? NSNumber)?.intValue ?? 0,
+            monthSeconds: (record["monthSeconds"] as? NSNumber)?.doubleValue ?? 0,
+            monthEnds: record["monthEnds"] as? Date ?? .distantPast
         )
         return FriendProfile(
             id: record.recordID.recordName,
             handle: handle,
             displayName: name,
             characterID: record["characterID"] as? String ?? "egg",
-            stats: stats
+            stats: stats,
+            status: FocusStatus(focusStart: record["focusStart"] as? Date, pausedAt: record["pausedAt"] as? Date)
         )
     }
 
@@ -445,6 +477,8 @@ final class SocialStore {
         record["todayEnds"] = stats.todayEnds
         record["weekSeconds"] = stats.weekSeconds
         record["weekEnds"] = stats.weekEnds
+        record["monthSeconds"] = stats.monthSeconds
+        record["monthEnds"] = stats.monthEnds
         record["updatedAt"] = Date.now
     }
 

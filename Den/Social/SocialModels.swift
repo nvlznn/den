@@ -150,6 +150,8 @@ struct PublicStats: Hashable, Sendable {
     var weekSeconds: TimeInterval
     var weekEnds: Date
     var level: Int
+    var monthSeconds: TimeInterval = 0
+    var monthEnds: Date = .distantPast
 
     static func make(items: [Item], boundary: DayBoundary, now: Date, calendar: Calendar = .current) -> PublicStats {
         let measured = items.filter { !$0.isManual && $0.duration > 0 && $0.duration.isFinite }
@@ -158,6 +160,8 @@ struct PublicStats: Hashable, Sendable {
         let dayStart = calendar.startOfDay(for: shiftedNow)
         let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(24 * 3600)
         let week = RecordWeek(containing: shiftedNow, calendar: calendar).interval
+        let month = calendar.dateInterval(of: .month, for: shiftedNow)
+            ?? DateInterval(start: dayStart, duration: 31 * 24 * 3600)
 
         func total(in interval: DateInterval) -> TimeInterval {
             measured
@@ -170,12 +174,15 @@ struct PublicStats: Hashable, Sendable {
             todayEnds: boundary.unshift(dayEnd),
             weekSeconds: total(in: week),
             weekEnds: boundary.unshift(week.end),
-            level: Level(totalSeconds: measured.reduce(0) { $0 + $1.duration }).number
+            level: Level(totalSeconds: measured.reduce(0) { $0 + $1.duration }).number,
+            monthSeconds: total(in: month),
+            monthEnds: boundary.unshift(month.end)
         )
     }
 
     func today(at now: Date) -> TimeInterval { now < todayEnds ? todaySeconds : 0 }
     func week(at now: Date) -> TimeInterval { now < weekEnds ? weekSeconds : 0 }
+    func month(at now: Date) -> TimeInterval { now < monthEnds ? monthSeconds : 0 }
 }
 
 /// 朋友（或搜尋到的人）的公開檔案。
@@ -185,6 +192,8 @@ struct FriendProfile: Identifiable, Hashable, Sendable {
     var displayName: String
     var characterID: String
     var stats: PublicStats
+    /// 正在讀書、暫停中或沒在讀。只有同一個房間的人看得到（朋友頁不顯示）。
+    var status = FocusStatus()
 
     /// 朋友列表依顯示名稱排序，同名再看 ID。
     static func byName(_ a: FriendProfile, _ b: FriendProfile) -> Bool {
@@ -193,6 +202,30 @@ struct FriendProfile: Identifiable, Hashable, Sendable {
         case .orderedDescending: false
         case .orderedSame: a.handle < b.handle
         }
+    }
+}
+
+/// 一個人現在的計時狀態，存在公開檔案上，房間用來決定角色在哪一區。
+struct FocusStatus: Hashable, Sendable {
+    enum Pose: Hashable, Sendable {
+        case studying
+        case paused
+        case away
+    }
+
+    /// 扣掉暫停時間之後的開始時間（`ActiveSession.effectiveStart`）；沒在計時就是 nil。
+    var focusStart: Date?
+    var pausedAt: Date?
+
+    var pose: Pose {
+        guard focusStart != nil else { return .away }
+        return pausedAt == nil ? .studying : .paused
+    }
+
+    /// 已經讀了多久（暫停中就停在暫停那一刻）。
+    func elapsed(at now: Date) -> TimeInterval {
+        guard let focusStart else { return 0 }
+        return max(0, (pausedAt ?? now).timeIntervalSince(focusStart))
     }
 }
 
