@@ -416,6 +416,7 @@ final class RoomStore {
         for id in friendIDs where !config.members.contains(id) { config.members.append(id) }
         config.banned.removeAll { friendIDs.contains($0) }
         guard await ownerSave(config) else { return false }
+        var allSaved = true
         do {
             let records = friendIDs.map { Self.inviteRecord(roomID: room.id, from: myID, to: $0) }
             // 舊版的邀請佔著對方成員紀錄的名稱，對方會加不進來，順手刪掉。
@@ -423,12 +424,13 @@ final class RoomStore {
             let legacy = friendIDs.map { CKRecord.ID(recordName: RoomConfig.legacyInviteRecordName(roomID: room.id, profileID: $0)) }
             let result = try await social.database.modifyRecords(saving: records, deleting: legacy, savePolicy: .changedKeys)
             // 一次存好幾筆時，個別失敗不會丟出錯誤，要一筆一筆看。
-            for record in records { _ = try result.saveResults[record.recordID]?.get() }
+            allSaved = records.allSatisfy { (try? result.saveResults[$0.recordID]?.get()) != nil }
         } catch {
-            return false
+            allSaved = false
         }
+        // 成員名單已經存了，部分邀請失敗也要更新畫面。
         await reload(room.id)
-        return true
+        return allSaved
     }
 
     // MARK: CloudKit
@@ -452,7 +454,7 @@ final class RoomStore {
     /// 房主送給 `to` 的邀請。`loadInvites` 用 `to` 查、用 `roomID`、`from` 驗證。
     static func inviteRecord(roomID: String, from: String, to: String) -> CKRecord {
         let record = CKRecord(recordType: "RoomInvite",
-                              recordID: CKRecord.ID(recordName: RoomConfig.inviteRecordName(roomID: roomID, profileID: to)))
+                              recordID: CKRecord.ID(recordName: RoomConfig.inviteRecordName(roomID: roomID, from: from, to: to)))
         record["roomID"] = roomID
         record["from"] = from
         record["to"] = to

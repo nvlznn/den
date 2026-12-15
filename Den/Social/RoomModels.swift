@@ -99,8 +99,9 @@ struct RoomConfig: Hashable, Sendable {
 
     /// 房主建給某個人的 RoomInvite 紀錄。CloudKit 的紀錄名稱不分類型、一個名稱只能有一筆，
     /// 所以不能跟成員紀錄同名：以前同名時，房主的邀請佔走了名稱，對方接受時存不了自己的成員紀錄。
-    static func inviteRecordName(roomID: String, profileID: String) -> String {
-        "\(roomID)_invite_\(profileID)"
+    /// 名稱含寄件人：公開資料庫只有建立者能改，房主換人後新房主才存得了自己的邀請。
+    static func inviteRecordName(roomID: String, from: String, to: String) -> String {
+        "\(roomID)_invite_\(from)_\(to)"
     }
 
     /// 舊版用的邀請名稱（跟成員紀錄撞名）。重新邀請時順手刪掉，對方才加得進來。

@@ -105,7 +105,7 @@ struct CloudRecordTests {
         let invite = RoomStore.inviteRecord(roomID: roomID, from: owner, to: friend)
         let member = CKRecord.ID(recordName: RoomConfig.memberRecordName(roomID: roomID, profileID: friend))
         #expect(invite.recordID != member)
-        #expect(invite.recordID.recordName == RoomConfig.inviteRecordName(roomID: roomID, profileID: friend))
+        #expect(invite.recordID.recordName == RoomConfig.inviteRecordName(roomID: roomID, from: owner, to: friend))
         #expect(invite.recordType == "RoomInvite")
         #expect(invite["roomID"] as? String == roomID)
         #expect(invite["from"] as? String == owner)
@@ -114,13 +114,20 @@ struct CloudRecordTests {
         #expect(RoomConfig.legacyInviteRecordName(roomID: roomID, profileID: friend) == member.recordName)
     }
 
+    @Test func newOwnerCanInviteTheSamePerson() {
+        // 公開資料庫只有建立者能改紀錄；轉讓後新房主的邀請不能跟舊房主的同名。
+        let fromOld = RoomStore.inviteRecord(roomID: roomID, from: owner, to: "c")
+        let fromNew = RoomStore.inviteRecord(roomID: roomID, from: friend, to: "c")
+        #expect(fromOld.recordID != fromNew.recordID)
+    }
+
     @Test func recordNamesNeverCollideAcrossTypes() {
         let names = [
             RoomConfig.recordName(roomID: roomID, version: 1, creatorID: owner),
             RoomConfig.memberRecordName(roomID: roomID, profileID: owner),
             RoomConfig.memberRecordName(roomID: roomID, profileID: friend),
-            RoomConfig.inviteRecordName(roomID: roomID, profileID: owner),
-            RoomConfig.inviteRecordName(roomID: roomID, profileID: friend),
+            RoomConfig.inviteRecordName(roomID: roomID, from: friend, to: owner),
+            RoomConfig.inviteRecordName(roomID: roomID, from: owner, to: friend),
             SocialID.edgeName(from: owner, to: friend),
         ]
         #expect(Set(names).count == names.count)
