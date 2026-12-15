@@ -193,7 +193,8 @@ final class RoomStore {
                 }
             }
             // 15.0 以前的邀請擋著還沒加入的人。每個成員都試：轉讓過的房間，舊邀請是前任房主建的，
-            // 只有他刪得掉；不是自己建的，CloudKit 會拒絕。每次開 app 每個房間成功清一次。
+            // 只有他刪得掉；不是自己建的，CloudKit 會拒絕（那筆失敗，不會丟錯）。
+            // 每次開 app 每個房間試一次，整個請求失敗（沒網路）才會再試。
             let stale = Self.staleInviteIDs(config: config, valid: valid)
             if !stale.isEmpty, !cleanedInvites.contains(roomID),
                (try? await social.database.modifyRecords(saving: [], deleting: stale)) != nil {
