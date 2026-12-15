@@ -106,6 +106,22 @@ struct RoomInviteFlowTests {
         try db.accept(roomID: roomID, as: friend)
     }
 
+    @Test func formerOwnerClearsTheirOldInviteAfterATransfer() throws {
+        var db = try openRoom()
+        let legacy = CKRecord(recordType: "RoomInvite",
+                              recordID: CKRecord.ID(recordName: RoomConfig.legacyInviteRecordName(roomID: roomID, profileID: friend)))
+        try db.save(legacy, as: owner)
+        // 房間轉給 newOwner；新房主刪不掉前任建的舊邀請，前任（現在是一般成員）刪得掉。
+        let newOwner = "newOwner"
+        let room = config(owner: newOwner, members: [newOwner, owner, friend])
+        let valid = [newOwner, owner].map { RoomMemberEntry(roomID: roomID, profileID: $0, joinCode: "", joinedAt: .now) }
+        let stale = RoomStore.staleInviteIDs(config: room, valid: valid)
+        for id in stale { try? db.delete(id, as: newOwner) }
+        #expect(throws: FakePublicDatabase.Failure.self) { try db.accept(roomID: roomID, as: friend) }
+        for id in stale { try? db.delete(id, as: owner) }
+        try db.accept(roomID: roomID, as: friend)
+    }
+
     @Test func friendWhoWasInTheRoomBeforeCanBeInvitedAgain() throws {
         var db = try openRoom()
         // 對方以前加入過，成員紀錄還在（例如被移出後還沒開 app）。15.0 這時房主按 Send 就失敗。

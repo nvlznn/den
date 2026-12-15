@@ -191,11 +191,13 @@ final class RoomStore {
                     config = updated
                     remember(config)
                 }
-                // 15.0 以前的邀請擋著還沒加入的人；每次開 app 每個房間清一次。
-                let stale = Self.staleInviteIDs(config: config, valid: valid)
-                if !stale.isEmpty, cleanedInvites.insert(roomID).inserted {
-                    _ = try? await social.database.modifyRecords(saving: [], deleting: stale)
-                }
+            }
+            // 15.0 以前的邀請擋著還沒加入的人。每個成員都試：轉讓過的房間，舊邀請是前任房主建的，
+            // 只有他刪得掉；不是自己建的，CloudKit 會拒絕。每次開 app 每個房間成功清一次。
+            let stale = Self.staleInviteIDs(config: config, valid: valid)
+            if !stale.isEmpty, !cleanedInvites.contains(roomID),
+               (try? await social.database.modifyRecords(saving: [], deleting: stale)) != nil {
+                cleanedInvites.insert(roomID)
             }
 
             let profiles = try await social.profiles(ids: Set(valid.map(\.profileID)))
@@ -467,6 +469,7 @@ final class RoomStore {
 
     /// 房主載入房間時要清的舊版邀請：在名單上、但還沒有自己成員紀錄的人。
     /// 這些名稱上如果有東西，只可能是 15.0 以前房主建的邀請，正好擋著對方加入。
+    /// 前提：CloudKit Dashboard 裡 RoomMember 維持「只有建立者能寫」。開放給其他人寫的話，這裡會刪掉別人真的成員紀錄。
     static func staleInviteIDs(config: RoomConfig, valid: [RoomMemberEntry]) -> [CKRecord.ID] {
         let joined = Set(valid.map(\.profileID))
         return config.members
