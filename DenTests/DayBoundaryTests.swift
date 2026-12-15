@@ -38,10 +38,14 @@ struct DayBoundaryTests {
     }
 
     @Test func staleWidgetSnapshotResetsOnlyAfterTheBoundary() {
+        // Widget 用手機的時區（Calendar.current），所以這裡也用本地時間，不然在 UTC 以外的時區會算錯天。
+        func local(_ day: Int, _ hour: Int) -> Date {
+            Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour))!
+        }
         let boundary = DayBoundary(hour: 4)
-        var snapshot = WidgetSnapshot.empty(on: date(10, 10), boundary: boundary)
+        var snapshot = WidgetSnapshot.empty(on: local(10, 10), boundary: boundary)
         snapshot.todaySeconds = 600
-        #expect(snapshot.asOf(date(11, 3), boundary: boundary).todaySeconds == 600)
-        #expect(snapshot.asOf(date(11, 5), boundary: boundary).todaySeconds == 0)
+        #expect(snapshot.asOf(local(11, 3), boundary: boundary).todaySeconds == 600)
+        #expect(snapshot.asOf(local(11, 5), boundary: boundary).todaySeconds == 0)
     }
 }

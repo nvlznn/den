@@ -417,14 +417,13 @@ final class RoomStore {
         config.banned.removeAll { friendIDs.contains($0) }
         guard await ownerSave(config) else { return false }
         do {
-            let records = friendIDs.map { id in
-                let record = CKRecord(recordType: "RoomInvite", recordID: CKRecord.ID(recordName: "\(room.id)_\(id)"))
-                record["roomID"] = room.id
-                record["from"] = myID
-                record["to"] = id
-                return record
-            }
-            _ = try await social.database.modifyRecords(saving: records, deleting: [], savePolicy: .changedKeys)
+            let records = friendIDs.map { Self.inviteRecord(roomID: room.id, from: myID, to: $0) }
+            // 舊版的邀請佔著對方成員紀錄的名稱，對方會加不進來，順手刪掉。
+            // 那個名稱如果其實是對方自己的成員紀錄，房主沒有權限刪，CloudKit 會拒絕，不會誤刪。
+            let legacy = friendIDs.map { CKRecord.ID(recordName: RoomConfig.legacyInviteRecordName(roomID: room.id, profileID: $0)) }
+            let result = try await social.database.modifyRecords(saving: records, deleting: legacy, savePolicy: .changedKeys)
+            // 一次存好幾筆時，個別失敗不會丟出錯誤，要一筆一筆看。
+            for record in records { _ = try result.saveResults[record.recordID]?.get() }
         } catch {
             return false
         }
@@ -447,8 +446,22 @@ final class RoomStore {
 
     /// 只寫自己建的那一版（recordName 含建立者），別人改不了。
     private func saveConfig(_ config: RoomConfig) async throws {
-        let name = RoomConfig.recordName(roomID: config.roomID, version: config.version, creatorID: config.creatorID)
-        let record = CKRecord(recordType: "RoomConfig", recordID: CKRecord.ID(recordName: name))
+        try await social.save(Self.configRecord(config))
+    }
+
+    /// 房主送給 `to` 的邀請。`loadInvites` 用 `to` 查、用 `roomID`、`from` 驗證。
+    static func inviteRecord(roomID: String, from: String, to: String) -> CKRecord {
+        let record = CKRecord(recordType: "RoomInvite",
+                              recordID: CKRecord.ID(recordName: RoomConfig.inviteRecordName(roomID: roomID, profileID: to)))
+        record["roomID"] = roomID
+        record["from"] = from
+        record["to"] = to
+        return record
+    }
+
+    /// 欄位名稱要跟 `config(from:creatorID:)` 讀的一致（測試會來回檢查）。
+    static func configRecord(_ config: RoomConfig) -> CKRecord {
+        let record = CKRecord(recordType: "RoomConfig", recordID: CKRecord.ID(recordName: config.recordName))
         record["roomID"] = config.roomID
         record["version"] = config.version
         record["ownerID"] = config.ownerID
@@ -458,14 +471,18 @@ final class RoomStore {
         record["members"] = config.members
         record["banned"] = config.banned
         record["deleted"] = config.deleted ? 1 : 0
-        try await social.save(record)
+        return record
     }
 
     private func config(from record: CKRecord) -> RoomConfig? {
+        social.creatorProfileID(of: record).flatMap { Self.config(from: record, creatorID: $0) }
+    }
+
+    /// `creatorID` 由 iCloud 帳號驗證過（`SocialStore.creatorProfileID(of:)`），不信 record 裡寫的。
+    static func config(from record: CKRecord, creatorID: String) -> RoomConfig? {
         guard let roomID = record["roomID"] as? String,
               let version = (record["version"] as? NSNumber)?.intValue,
-              let ownerID = record["ownerID"] as? String,
-              let creatorID = social.creatorProfileID(of: record) else { return nil }
+              let ownerID = record["ownerID"] as? String else { return nil }
         return RoomConfig(
             roomID: roomID,
             version: version,

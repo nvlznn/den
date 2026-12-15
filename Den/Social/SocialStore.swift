@@ -295,8 +295,7 @@ final class SocialStore {
         let statsChanged = stats.map { $0 != lastPublished || (characterID ?? lastPublishedCharacter) != lastPublishedCharacter } ?? false
         guard status != lastPublishedStatus || statsChanged else { return }
         let record = CKRecord(recordType: "Profile", recordID: CKRecord.ID(recordName: me.id))
-        record["focusStart"] = status.focusStart
-        record["pausedAt"] = status.pausedAt
+        Self.write(status: status, to: record)
         if let stats, statsChanged {
             Self.write(stats: stats, characterID: characterID ?? me.characterID, to: record)
         }
@@ -337,9 +336,7 @@ final class SocialStore {
     /// 送邀請，或接受對方的邀請（兩個動作都是建一條我→他的邊）。
     func sendRequest(to id: String) async -> Bool {
         guard let me else { return false }
-        let record = CKRecord(recordType: "FriendEdge", recordID: CKRecord.ID(recordName: SocialID.edgeName(from: me.id, to: id)))
-        record["from"] = me.id
-        record["to"] = id
+        let record = Self.edgeRecord(from: me.id, to: id)
         do {
             try await save(record)
         } catch let error as CKError where error.code == .serverRecordChanged {
@@ -514,7 +511,14 @@ final class SocialStore {
         return found
     }
 
-    private static func edge(from record: CKRecord) -> FriendEdge? {
+    static func edgeRecord(from: String, to: String) -> CKRecord {
+        let record = CKRecord(recordType: "FriendEdge", recordID: CKRecord.ID(recordName: SocialID.edgeName(from: from, to: to)))
+        record["from"] = from
+        record["to"] = to
+        return record
+    }
+
+    static func edge(from record: CKRecord) -> FriendEdge? {
         guard let from = record["from"] as? String, let to = record["to"] as? String else { return nil }
         return FriendEdge(from: from, to: to)
     }
@@ -540,7 +544,13 @@ final class SocialStore {
         )
     }
 
-    private static func write(stats: PublicStats, characterID: String, to record: CKRecord) {
+    /// 欄位名稱要跟 `profile(from:)` 讀的一致（測試會來回檢查）。
+    static func write(status: FocusStatus, to record: CKRecord) {
+        record["focusStart"] = status.focusStart
+        record["pausedAt"] = status.pausedAt
+    }
+
+    static func write(stats: PublicStats, characterID: String, to record: CKRecord) {
         record["characterID"] = characterID
         record["level"] = stats.level
         record["todaySeconds"] = stats.todaySeconds

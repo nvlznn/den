@@ -92,8 +92,20 @@ struct RoomConfig: Hashable, Sendable {
         return copy
     }
 
+    /// 成員自己建的 RoomMember 紀錄。
     static func memberRecordName(roomID: String, profileID: String) -> String {
         "\(roomID)_\(profileID)"
+    }
+
+    /// 房主建給某個人的 RoomInvite 紀錄。CloudKit 的紀錄名稱不分類型、一個名稱只能有一筆，
+    /// 所以不能跟成員紀錄同名：以前同名時，房主的邀請佔走了名稱，對方接受時存不了自己的成員紀錄。
+    static func inviteRecordName(roomID: String, profileID: String) -> String {
+        "\(roomID)_invite_\(profileID)"
+    }
+
+    /// 舊版用的邀請名稱（跟成員紀錄撞名）。重新邀請時順手刪掉，對方才加得進來。
+    static func legacyInviteRecordName(roomID: String, profileID: String) -> String {
+        memberRecordName(roomID: roomID, profileID: profileID)
     }
 
     /// 從所有版本裡找出真的那一筆：第 1 版由誰建都算（房間 ID 是隨機的，猜不到）；

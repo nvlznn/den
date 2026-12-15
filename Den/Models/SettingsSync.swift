@@ -51,19 +51,24 @@ enum SettingsSync {
     }
 
     private static func pull() {
-        var dayChanged = false
-        for key in Key.allCases {
-            guard let value = cloud.object(forKey: key.rawValue) else { continue }
-            let local = key.store.object(forKey: key.rawValue)
-            guard !(local as AnyObject).isEqual(value) else { continue }
-            if key == .dayStartHour {
-                guard let hour = value as? Int else { continue }
-                key.store.set(DayBoundary(hour: hour).hour, forKey: key.rawValue)
-                dayChanged = true
-            } else {
-                key.store.set(value, forKey: key.rawValue)
-            }
+        let changes = updates(cloud: { cloud.object(forKey: $0.rawValue) },
+                              local: { $0.store.object(forKey: $0.rawValue) })
+        for (key, value) in changes {
+            key.store.set(value, forKey: key.rawValue)
         }
-        if dayChanged { WidgetCenter.shared.reloadAllTimelines() }
+        if changes.contains(where: { $0.key == .dayStartHour }) { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
+    /// 雲端跟本機不一樣的值，要寫進本機。雲端沒有的不動；換日時間只收整數，並修正到允許的範圍。
+    nonisolated static func updates(cloud: (Key) -> Any?, local: (Key) -> Any?) -> [(key: Key, value: Any)] {
+        Key.allCases.compactMap { key in
+            guard var value = cloud(key) else { return nil }
+            if key == .dayStartHour {
+                guard let hour = value as? Int else { return nil }
+                value = DayBoundary(hour: hour).hour
+            }
+            guard !(local(key) as AnyObject).isEqual(value) else { return nil }
+            return (key, value)
+        }
     }
 }

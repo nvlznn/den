@@ -42,16 +42,20 @@ struct PetStateTests {
     }
 
     @Test(arguments: PetSprites.characters)
-    func spritesAreSixteenSquare(character: PetCharacter) {
+    func spritesAreSixteenTallAndFitARoomSeat(character: PetCharacter) {
+        // 大部分 16 格寬；Chikko 的尾巴比較長，是 18 格。房間一個位置 18 格寬，
+        // 比 16 寬的角色在房間裡會往左移置中（RoomScreenView），所以最多到 18。
+        let width = character.idle.first?.count ?? 0
+        #expect((PetSprites.size...RoomLayout.slotWidth).contains(width), "\(character.id)")
         for sprite in [character.idle, character.blink, character.sleep, character.happy] {
             #expect(sprite.count == PetSprites.size)
-            #expect(sprite.allSatisfy { $0.count == PetSprites.size })
+            #expect(sprite.allSatisfy { $0.count == width }, "\(character.id)")
             #expect(sprite.joined().allSatisfy { $0 == "#" || $0 == "." })
         }
-        // 看書時書蓋在角色下方，所以比 16 列高；寬度一樣是 16。
+        // 看書時書蓋在角色下方，所以比 16 列高；寬度跟其他影格一樣。
         for sprite in [character.study1, character.study2] {
             #expect(sprite.count >= PetSprites.size)
-            #expect(sprite.allSatisfy { $0.count == PetSprites.size })
+            #expect(sprite.allSatisfy { $0.count == width }, "\(character.id)")
             #expect(sprite.joined().allSatisfy { $0 == "#" || $0 == "." })
         }
         // 每個表情都要看得出差別。
