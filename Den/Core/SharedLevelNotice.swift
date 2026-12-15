@@ -7,11 +7,11 @@ enum SharedLevelNotice {
     private static let pending = "pending"
     private static let done = "done"
 
-    /// 要在 app 寫入任何設定之前呼叫。`onboardingGuidePending` 只有在這台裝置上選過第一顆蛋才會存在，
+    /// 要在 app 寫入任何設定之前呼叫。導覽的 key（`OnboardingGuide.key`）只有在這台裝置上開始過導覽才會存在，
     /// 而且不會從 iCloud 同步進來，所以新安裝、換新手機的人都不會看到提示。
     static func prepare(defaults: UserDefaults = .standard) {
         guard defaults.string(forKey: key) == nil else { return }
-        let isUpdate = defaults.object(forKey: "onboardingGuidePending") != nil
+        let isUpdate = OnboardingGuide.hasStarted(defaults: defaults)
         defaults.set(isUpdate ? pending : done, forKey: key)
     }
 

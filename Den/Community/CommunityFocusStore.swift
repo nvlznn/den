@@ -13,7 +13,8 @@ final class CommunityFocusStore {
     private(set) var updatedAt: Date?
     private(set) var isRefreshing = false
     private(set) var status: String?
-    private let container = CKContainer(identifier: DenApp.cloudContainerID)
+    // 第一次連線才建立：單元測試載入 app 時不會碰到 CloudKit。
+    @ObservationIgnored private lazy var container = CKContainer(identifier: DenApp.cloudContainerID)
 
     init() {
         let defaults = UserDefaults.standard

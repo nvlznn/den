@@ -54,7 +54,8 @@ final class SocialStore {
 
     var pendingCount: Int { requests.count }
 
-    @ObservationIgnored private let container = CKContainer(identifier: DenApp.cloudContainerID)
+    // 第一次連線才建立：單元測試載入 app 時不會碰到 CloudKit。
+    @ObservationIgnored private lazy var container = CKContainer(identifier: DenApp.cloudContainerID)
     @ObservationIgnored var database: CKDatabase { container.publicCloudDatabase }
     @ObservationIgnored private let cloud = NSUbiquitousKeyValueStore.default
     @ObservationIgnored private var myID: String?

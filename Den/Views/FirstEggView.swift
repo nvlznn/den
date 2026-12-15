@@ -16,7 +16,7 @@ struct FirstEggView: View {
     var introducesEgg = false
     var eggLanded = false
     @Environment(\.modelContext) private var modelContext
-    @AppStorage("onboardingGuidePending") private var guidePending = false
+    @AppStorage(OnboardingGuide.key) private var guidePending = false
     @State private var color: EggColor = .white
     @State private var saveError = false
     @State private var showsRest = false

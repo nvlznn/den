@@ -34,7 +34,7 @@ struct RootView: View {
     @State private var eggTarget: CGRect?
     @State private var eggWaitEnded = false
     @State private var selectedTab = Tab.focus
-    @AppStorage("onboardingGuidePending") private var guidePending = false
+    @AppStorage(OnboardingGuide.key) private var guidePending = false
 
     @AppStorage("selectedTagID") private var selectedTagID = ""
 
@@ -92,6 +92,10 @@ struct RootView: View {
             withAnimation(.spring(duration: 0.6, bounce: 0.15)) { eggPhase = .flying }
             do { try await Task.sleep(for: .seconds(0.45)) } catch { return }
             eggWaitEnded = true
+        }
+        // iCloud 帶回舊資料、沒經過選蛋頁的新安裝，也補看一次導覽。
+        .onChange(of: needsGuideCatchUp, initial: true) { _, needs in
+            if needs { guidePending = true }
         }
         .fullScreenCover(isPresented: $guidePending) {
             OnboardingGuideView(eggColor: EggColor.of(characterID: characterID) ?? .white) {
@@ -236,6 +240,17 @@ struct RootView: View {
         [String(cloudSync.isReady), String(eggWaitGaveUp), store.legacyEggs.map(\.id).sorted().description] + purchaseInput
             + libraries.map { $0.payload.base64EncodedString() }
             + sessions.map { "\($0.characterID ?? ""):\($0.duration):\($0.isManual)" }
+    }
+
+    /// 等待畫面只在打開時手機上還沒有角色資料才會出現，所以 `eggWaitShown` 就代表這是新安裝。
+    private var needsGuideCatchUp: Bool {
+        OnboardingGuide.needsCatchUp(
+            startedEmpty: eggWaitShown,
+            alreadyStarted: OnboardingGuide.hasStarted(),
+            hasLibrary: !libraries.isEmpty,
+            needsFirstEgg: libraries.first?.collection.needsFirstEgg ?? true,
+            waitingDone: eggWaitEnded
+        )
     }
 
     private var canCheckSharedLevelNotice: Bool {
