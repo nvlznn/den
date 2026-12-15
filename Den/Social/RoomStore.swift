@@ -59,6 +59,8 @@ final class RoomStore {
 
     @ObservationIgnored private let cloud = NSUbiquitousKeyValueStore.default
     private static let dismissedKey = "rooms.dismissedInvites"
+    /// 這次開 app 已經清過舊邀請的房間。
+    @ObservationIgnored private var cleanedInvites: Set<String> = []
 
     #if DEBUG
     @ObservationIgnored var isPreview = false
@@ -189,6 +191,11 @@ final class RoomStore {
                     config = updated
                     remember(config)
                 }
+                // 15.0 以前的邀請擋著還沒加入的人；每次開 app 每個房間清一次。
+                let stale = Self.staleInviteIDs(config: config, valid: valid)
+                if !stale.isEmpty, cleanedInvites.insert(roomID).inserted {
+                    _ = try? await social.database.modifyRecords(saving: [], deleting: stale)
+                }
             }
 
             let profiles = try await social.profiles(ids: Set(valid.map(\.profileID)))
@@ -314,9 +321,9 @@ final class RoomStore {
         guard rooms.count < RoomRules.maxRooms else { throw .tooManyRooms }
         let config: RoomConfig
         do {
-            guard let found = try await resolveConfig(link.roomID), !found.deleted else { throw JoinError.notFound }
-            guard !found.banned.contains(myID),
-                  found.joinCode == link.joinCode || found.members.contains(myID) else { throw JoinError.notAllowed }
+            let resolved = try await resolveConfig(link.roomID)
+            if let problem = Self.accessProblem(config: resolved, myID: myID, joinCode: link.joinCode) { throw problem }
+            guard let found = resolved else { throw JoinError.notFound }
             var entries = try await memberEntries(link.roomID, ids: Set(found.members))
             for entry in (try? await queriedEntries(link.roomID)) ?? [] where !entries.contains(where: { $0.profileID == entry.profileID }) {
                 entries.append(entry)
@@ -416,15 +423,14 @@ final class RoomStore {
         for id in friendIDs where !config.members.contains(id) { config.members.append(id) }
         config.banned.removeAll { friendIDs.contains($0) }
         guard await ownerSave(config) else { return false }
+        let plan = Self.invitePlan(roomID: room.id, from: myID, to: friendIDs)
+        // 刪舊邀請自己一個請求：刪不掉（不存在、或其實是對方自己的成員紀錄）都不影響存新邀請。
+        _ = try? await social.database.modifyRecords(saving: [], deleting: plan.delete)
         var allSaved = true
         do {
-            let records = friendIDs.map { Self.inviteRecord(roomID: room.id, from: myID, to: $0) }
-            // 舊版的邀請佔著對方成員紀錄的名稱，對方會加不進來，順手刪掉。
-            // 那個名稱如果其實是對方自己的成員紀錄，房主沒有權限刪，CloudKit 會拒絕，不會誤刪。
-            let legacy = friendIDs.map { CKRecord.ID(recordName: RoomConfig.legacyInviteRecordName(roomID: room.id, profileID: $0)) }
-            let result = try await social.database.modifyRecords(saving: records, deleting: legacy, savePolicy: .changedKeys)
+            let result = try await social.database.modifyRecords(saving: plan.save, deleting: [], savePolicy: .changedKeys)
             // 一次存好幾筆時，個別失敗不會丟出錯誤，要一筆一筆看。
-            allSaved = records.allSatisfy { (try? result.saveResults[$0.recordID]?.get()) != nil }
+            allSaved = plan.save.allSatisfy { (try? result.saveResults[$0.recordID]?.get()) != nil }
         } catch {
             allSaved = false
         }
@@ -449,6 +455,41 @@ final class RoomStore {
     /// 只寫自己建的那一版（recordName 含建立者），別人改不了。
     private func saveConfig(_ config: RoomConfig) async throws {
         try await social.save(Self.configRecord(config))
+    }
+
+    /// 邀請要存的紀錄，和要順手刪掉的舊版邀請。
+    /// 舊版的邀請佔著對方成員紀錄的名稱，對方會加不進來。那個名稱如果其實是對方自己的成員紀錄，
+    /// 房主沒有權限刪，CloudKit 會拒絕，不會誤刪。
+    static func invitePlan(roomID: String, from: String, to friendIDs: [String]) -> (save: [CKRecord], delete: [CKRecord.ID]) {
+        (friendIDs.map { inviteRecord(roomID: roomID, from: from, to: $0) },
+         friendIDs.map { CKRecord.ID(recordName: RoomConfig.legacyInviteRecordName(roomID: roomID, profileID: $0)) })
+    }
+
+    /// 房主載入房間時要清的舊版邀請：在名單上、但還沒有自己成員紀錄的人。
+    /// 這些名稱上如果有東西，只可能是 15.0 以前房主建的邀請，正好擋著對方加入。
+    static func staleInviteIDs(config: RoomConfig, valid: [RoomMemberEntry]) -> [CKRecord.ID] {
+        let joined = Set(valid.map(\.profileID))
+        return config.members
+            .filter { $0 != config.ownerID && !joined.contains($0) && !config.banned.contains($0) }
+            .map { CKRecord.ID(recordName: RoomConfig.legacyInviteRecordName(roomID: config.roomID, profileID: $0)) }
+    }
+
+    /// 能不能加入。被房主邀請（已經在名單上）不需要加入碼；人數上限另外檢查。
+    static func accessProblem(config: RoomConfig?, myID: String, joinCode: String) -> JoinError? {
+        guard let config, !config.deleted else { return .notFound }
+        guard !config.banned.contains(myID),
+              config.joinCode == joinCode || config.members.contains(myID) else { return .notAllowed }
+        return nil
+    }
+
+    /// 我自己的成員紀錄。名稱固定是 `房間_我`，只有我能寫。
+    static func memberRecord(roomID: String, profileID: String, joinCode: String, joinedAt: Date = .now) -> CKRecord {
+        let record = CKRecord(recordType: "RoomMember", recordID: CKRecord.ID(recordName: RoomConfig.memberRecordName(roomID: roomID, profileID: profileID)))
+        record["roomID"] = roomID
+        record["profileID"] = profileID
+        record["joinCode"] = joinCode
+        record["joinedAt"] = joinedAt
+        return record
     }
 
     /// 房主送給 `to` 的邀請。`loadInvites` 用 `to` 查、用 `roomID`、`from` 驗證。
@@ -501,12 +542,7 @@ final class RoomStore {
 
     private func saveMyEntry(roomID: String, joinCode: String) async throws {
         guard let myID else { return }
-        let record = CKRecord(recordType: "RoomMember", recordID: CKRecord.ID(recordName: RoomConfig.memberRecordName(roomID: roomID, profileID: myID)))
-        record["roomID"] = roomID
-        record["profileID"] = myID
-        record["joinCode"] = joinCode
-        record["joinedAt"] = Date.now
-        try await social.save(record)
+        try await social.save(Self.memberRecord(roomID: roomID, profileID: myID, joinCode: joinCode))
     }
 
     private func deleteMyEntry(_ roomID: String) async {
