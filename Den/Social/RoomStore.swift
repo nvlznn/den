@@ -191,14 +191,14 @@ final class RoomStore {
                     config = updated
                     remember(config)
                 }
-            }
-            // 15.0 以前的邀請擋著還沒加入的人。每個成員都試：轉讓過的房間，舊邀請是前任房主建的，
-            // 只有他刪得掉；不是自己建的，CloudKit 會拒絕（那筆失敗，不會丟錯）。
-            // 每次開 app 每個房間試一次，整個請求失敗（沒網路）才會再試。
-            let stale = Self.staleInviteIDs(config: config, valid: valid)
-            if !stale.isEmpty, !cleanedInvites.contains(roomID),
-               (try? await social.database.modifyRecords(saving: [], deleting: stale)) != nil {
-                cleanedInvites.insert(roomID)
+                // 15.0 以前的邀請擋著還沒加入的人。邀請只有房主會建（前任房主在 `transfer` 離開前自己清），
+                // 不是自己建的，CloudKit 會拒絕（那筆失敗，不會丟錯）。
+                // 每次開 app 每個房間試一次，整個請求失敗（沒網路）才會再試。
+                let stale = Self.staleInviteIDs(config: config, valid: valid)
+                if !stale.isEmpty, !cleanedInvites.contains(roomID),
+                   (try? await social.database.modifyRecords(saving: [], deleting: stale)) != nil {
+                    cleanedInvites.insert(roomID)
+                }
             }
 
             let profiles = try await social.profiles(ids: Set(valid.map(\.profileID)))
@@ -384,6 +384,10 @@ final class RoomStore {
         config.ownerID = newOwner
         config.members.removeAll { $0 == myID }
         guard await ownerSave(config) else { return false }
+        // 我建的舊版邀請只有我刪得掉，離開之後就沒人能清了，所以先清。
+        let joined = room.members.map { RoomMemberEntry(roomID: room.id, profileID: $0.id, joinCode: "", joinedAt: .now) }
+        let stale = Self.staleInviteIDs(config: room.config, valid: joined)
+        if !stale.isEmpty { _ = try? await social.database.modifyRecords(saving: [], deleting: stale) }
         await leave(room)
         return true
     }

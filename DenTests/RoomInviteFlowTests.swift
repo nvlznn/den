@@ -111,14 +111,16 @@ struct RoomInviteFlowTests {
         let legacy = CKRecord(recordType: "RoomInvite",
                               recordID: CKRecord.ID(recordName: RoomConfig.legacyInviteRecordName(roomID: roomID, profileID: friend)))
         try db.save(legacy, as: owner)
-        // 房間轉給 newOwner；新房主刪不掉前任建的舊邀請，前任（現在是一般成員）刪得掉。
         let newOwner = "newOwner"
-        let room = config(owner: newOwner, members: [newOwner, owner, friend])
-        let valid = [newOwner, owner].map { RoomMemberEntry(roomID: roomID, profileID: $0, joinCode: "", joinedAt: .now) }
-        let stale = RoomStore.staleInviteIDs(config: room, valid: valid)
-        for id in stale { try? db.delete(id, as: newOwner) }
+        let before = config(members: [owner, newOwner, friend])
+        let joined = [owner, newOwner].map { RoomMemberEntry(roomID: roomID, profileID: $0, joinCode: "", joinedAt: .now) }
+        // 轉讓後前任房主不在名單上、也離開了；新房主刪不掉前任建的舊邀請。
+        let after = config(owner: newOwner, members: [newOwner, friend])
+        let newOwnerEntry = RoomMemberEntry(roomID: roomID, profileID: newOwner, joinCode: "", joinedAt: .now)
+        for id in RoomStore.staleInviteIDs(config: after, valid: [newOwnerEntry]) { try? db.delete(id, as: newOwner) }
         #expect(throws: FakePublicDatabase.Failure.self) { try db.accept(roomID: roomID, as: friend) }
-        for id in stale { try? db.delete(id, as: owner) }
+        // 所以 `transfer` 在前任離開前，用轉讓前的名單先清。
+        for id in RoomStore.staleInviteIDs(config: before, valid: joined) { try? db.delete(id, as: owner) }
         try db.accept(roomID: roomID, as: friend)
     }
 
