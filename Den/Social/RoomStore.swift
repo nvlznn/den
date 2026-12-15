@@ -383,11 +383,13 @@ final class RoomStore {
         var config = room.config
         config.ownerID = newOwner
         config.members.removeAll { $0 == myID }
-        guard await ownerSave(config) else { return false }
-        // 我建的舊版邀請只有我刪得掉，離開之後就沒人能清了，所以先清。
+        // 我建的舊版邀請只有我刪得掉，離開之後就沒人能清了，所以轉讓前先清；連不上就整個不轉讓，讓房主重試。
         let joined = room.members.map { RoomMemberEntry(roomID: room.id, profileID: $0.id, joinCode: "", joinedAt: .now) }
         let stale = Self.staleInviteIDs(config: room.config, valid: joined)
-        if !stale.isEmpty { _ = try? await social.database.modifyRecords(saving: [], deleting: stale) }
+        if !stale.isEmpty {
+            guard (try? await social.database.modifyRecords(saving: [], deleting: stale)) != nil else { return false }
+        }
+        guard await ownerSave(config) else { return false }
         await leave(room)
         return true
     }
