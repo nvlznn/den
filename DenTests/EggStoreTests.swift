@@ -37,6 +37,7 @@ struct EggStoreTests {
         #expect(store.products.count == 1)
         #expect(store.product?.id == "dev.noky.den.egg")
         #expect(store.product?.displayPrice == "$0.99")
+        #expect(store.product?.isConsumable == true)
         for color in [EggColor.white, .black, .white, .black] {
             let id = try #require(await store.purchase(color: color, library: library, context: context))
             #expect(color.characterIDs.contains(id))

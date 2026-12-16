@@ -14,7 +14,7 @@ final class FakePaymentGateway: PaymentGateway {
     }
 
     var behavior = Behavior.succeed
-    var catalog = [StoreProduct(id: EggStore.productID, displayPrice: "$0.99")]
+    var catalog = [StoreProduct(id: EggStore.productID, displayPrice: "$0.99", isConsumable: true)]
     var loadFails = false
     private(set) var records: [Record] = []
     private(set) var lastToken: UUID?
