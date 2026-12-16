@@ -16,12 +16,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Mac（Designed for iPad）上，直接 .sheet / .fullScreenCover 出來的畫面拿不到環境物件，會閃退。要用 appSheet / appFullScreenCover。
+      # Mac（Designed for iPad）上，直接 .sheet / .fullScreenCover / .popover 出來的畫面拿不到環境物件，會閃退。要用 appSheet / appFullScreenCover / appPopover。
       - name: Check sheets carry environment objects
         run: |
-          if grep -rnE '\.(sheet|fullScreenCover)\(' Den --include='*.swift' \
+          if grep -rnE '\.(sheet|fullScreenCover|popover)\(' Den --include='*.swift' \
+              | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
               | grep -v -e 'Den/Views/AppPresentation.swift' -e 'Den/Views/PreviewMenu.swift'; then
-            echo "::error::Use appSheet / appFullScreenCover (see Den/Views/AppPresentation.swift)"
+            echo "::error::Use appSheet / appFullScreenCover / appPopover (see Den/Views/AppPresentation.swift)"
+            exit 1
+          fi
+          injected=$(grep -cE '^[[:space:]]*\.environment\([a-zA-Z]+\)' Den/DenApp.swift)
+          carried=$(grep -cE '^[[:space:]]*@Environment\([A-Za-z]+\.self\)' Den/Views/AppPresentation.swift)
+          if [ "$injected" != "$carried" ]; then
+            echo "::error::DenApp injects $injected environment objects but CarriedEnvironment carries $carried (Den/Views/AppPresentation.swift)"
             exit 1
           fi
 
@@ -31,7 +38,7 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
-      # 挑最新版 iOS 上的 iPhone。iOS 26.3–26.5 模擬器用 xcodebuild 跑時 StoreKit 測試壞掉（FB22237318），買蛋測試會失敗。
+      # 挑最新版 iOS 上的 iPhone。買蛋的行為測試用假付款，在任何版本都能跑；真 StoreKit 的測試只在 iOS 27 以上跑（iOS 26.3–26.5 的 SKTestSession 壞了，FB22237318）。
       - name: Pick an iPhone simulator
         run: |
           UDID=$(xcrun simctl list devices available -j \

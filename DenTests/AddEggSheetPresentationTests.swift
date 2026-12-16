@@ -79,7 +79,6 @@ struct AddEggSheetPresentationTests {
         let previous = window.rootViewController
         window.rootViewController = host
         window.makeKeyAndVisible()
-        defer { window.rootViewController = previous }
 
         // 只算 sheet；StoreKit 失敗時冒出的警示框不算。
         func presentedDepth() -> Int {
@@ -92,27 +91,35 @@ struct AddEggSheetPresentationTests {
             return count
         }
         // 先收掉所有 sheet 再換回原本的根畫面，避免影響下一個測試。
-        func tearDown() async throws {
-            host.dismiss(animated: false)
+        // 不拋錯：測試失敗或被取消時也要收乾淨。轉場中的 dismiss 會被 UIKit 略過，所以每輪都再試一次。
+        func tearDown() async {
             for _ in 0..<20 where host.presentedViewController != nil {
-                try await Task.sleep(for: .milliseconds(100))
+                host.dismiss(animated: false)
+                try? await Task.sleep(for: .milliseconds(100))
             }
+            if host.presentedViewController != nil { Issue.record("Sheets were still presented after teardown") }
+            window.rootViewController = previous
         }
 
-        // 等 Sheet 一層層彈出來（最多 10 秒）。
-        for _ in 0..<100 where presentedDepth() < depth {
-            try await Task.sleep(for: .milliseconds(100))
+        do {
+            // 等 Sheet 一層層彈出來（最多 10 秒）。
+            for _ in 0..<100 where presentedDepth() < depth {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            let appeared = presentedDepth()
+            guard appeared >= depth else {
+                Issue.record("Waited 10 s: only \(appeared) of \(depth) sheet levels appeared")
+                await tearDown()
+                return
+            }
+            // 內容的 body 比 sheet 出現晚一點才第一次求值；缺環境物件的閃退就在這時發生。
+            try await Task.sleep(for: .seconds(2))
+            #expect(presentedDepth() == depth, "Expected exactly \(depth) sheet level(s)")
+        } catch {
+            await tearDown()
+            throw error
         }
-        let appeared = presentedDepth()
-        guard appeared >= depth else {
-            Issue.record("Waited 10 s: only \(appeared) of \(depth) sheet levels appeared")
-            try await tearDown()
-            return
-        }
-        // 內容的 body 比 sheet 出現晚一點才第一次求值；缺環境物件的閃退就在這時發生。
-        try await Task.sleep(for: .seconds(2))
-        #expect(presentedDepth() == depth, "Expected exactly \(depth) sheet level(s)")
-        try await tearDown()
+        await tearDown()
     }
 }
 

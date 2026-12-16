@@ -348,7 +348,7 @@ private struct RunningTime: View {
             }
             .buttonStyle(.plain)
             .disabled(tags.isEmpty)
-            .popover(isPresented: $isPickingTag) {
+            .appPopover(isPresented: $isPickingTag) {
                 TagPopoverList(tags: tags, selectedID: currentTagID) { tag in
                     isPickingTag = false
                     onSelectTag(tag)

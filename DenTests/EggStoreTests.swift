@@ -37,7 +37,6 @@ struct EggStoreTests {
         #expect(store.products.count == 1)
         #expect(store.product?.id == "dev.noky.den.egg")
         #expect(store.product?.displayPrice == "$0.99")
-        #expect(store.product?.isConsumable == true)
         for color in [EggColor.white, .black, .white, .black] {
             let id = try #require(await store.purchase(color: color, library: library, context: context))
             #expect(color.characterIDs.contains(id))
@@ -214,5 +213,87 @@ struct EggStoreTests {
         #expect(result == nil)
         #expect(try context.fetchCount(FetchDescriptor<EggPurchase>()) == 0)
         #expect(gateway.records.isEmpty)
+    }
+
+    @Test func unverifiedPurchaseKeepsTheEggReservedUntilThePaymentArrives() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        gateway.behavior = .unverified
+        let result = await store.purchase(color: .white, library: library, context: context)
+        #expect(result == nil)
+        #expect(store.message != nil)
+        let intent = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
+        #expect(intent.state == "requested")
+        #expect(intent.reservesCharacter)
+        gateway.buy(token: intent.id)
+        await store.retryUnfinished(context: context)
+        #expect(intent.isDelivered)
+        #expect(library.collection.purchasedIDs == [intent.characterID])
+    }
+
+    @Test func unknownOutcomeShowsAMessageAndKeepsTheEggReserved() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        gateway.behavior = .unknown
+        let result = await store.purchase(color: .white, library: library, context: context)
+        #expect(result == nil)
+        #expect(store.message != nil)
+        let intent = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
+        #expect(intent.state == "requested")
+        #expect(intent.reservesCharacter)
+        gateway.buy(token: intent.id)
+        await store.retryUnfinished(context: context)
+        #expect(intent.isDelivered)
+    }
+
+    @Test func legacyPurchasesAreRestoredOnLoadUnlessRefunded() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, _) = try fixture()
+        let context = container.mainContext
+        let kept = EggSlot(color: .white, number: 1)
+        let refunded = EggSlot(color: .black, number: 1)
+        gateway.buy(token: nil, productID: kept.productID)
+        let refundedTransaction = gateway.buy(token: nil, productID: refunded.productID)
+        gateway.refund(refundedTransaction.id)
+        let store = await loadedStore(gateway, context: context)
+        #expect(store.legacyEggs == [kept])
+    }
+
+    @Test func refundPushedWhileOpenRevokesTheGrant() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        _ = try #require(await store.purchase(color: .white, library: library, context: context))
+        let receipt = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
+        let id = try #require(gateway.records.first).id
+        gateway.refund(id)
+        gateway.emit(try #require(gateway.current(id)))
+        for _ in 0..<40 where !receipt.revoked {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(receipt.revoked)
+        #expect(library.collection.purchasedIDs.isEmpty)
+    }
+
+    @Test func updateReceivedBeforeLoadIsDeliveredByLoad() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let id = try #require(library.collection.characterID(for: library.collection.nextPaidEgg(of: .black)!))
+        let intent = EggPurchase(color: .black, characterID: id)
+        context.insert(intent)
+        try context.save()
+        let store = EggStore(gateway: gateway)
+        gateway.emit(gateway.buy(token: intent.id))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!intent.isDelivered)
+        await store.load(context: context)
+        #expect(intent.isDelivered)
+        #expect(gateway.finishedCount == 1)
     }
 }

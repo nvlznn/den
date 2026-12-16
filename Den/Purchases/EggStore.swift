@@ -24,6 +24,7 @@ final class EggStore {
         let updates = gateway.updates()
         listener = Task { [weak self] in
             for await transaction in updates {
+                // 還沒 load 就收到的更新先放著不 finish；load() 會把未完成的交易全部補交付。
                 guard let self, let context = self.context else { continue }
                 if self.deliver(transaction, context: context) { await transaction.finish() }
             }
@@ -85,6 +86,7 @@ final class EggStore {
         }
         do {
             switch try await gateway.purchase(productID: Self.productID, token: intent.id) {
+            // 驗證失敗或結果不明時，不知道 Apple 有沒有扣款：這顆蛋維持預留，款項之後到了會依 token 補交付。
             case .unverified:
                 message = String(localized: "Purchase verification failed.")
                 return nil
@@ -108,7 +110,9 @@ final class EggStore {
                 if intent.isDelivered { return intent.characterID }
                 intent.state = "cancelled"
                 try context.save()
-            case .unknown: break
+            case .unknown:
+                if intent.isDelivered { return intent.characterID }
+                message = String(localized: "Purchase failed.")
             }
         } catch {
             if intent.isDelivered { return intent.characterID }

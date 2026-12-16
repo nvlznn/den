@@ -4,17 +4,18 @@ import Foundation
 /// 記憶體裡的假付款：不碰 StoreKit，所以在任何 iOS 版本結果都一樣。
 @MainActor
 final class FakePaymentGateway: PaymentGateway {
-    enum Behavior { case succeed, cancel, pending, fail, returnPrevious }
+    enum Behavior { case succeed, cancel, pending, fail, returnPrevious, unverified, unknown }
 
     struct Record {
         let id: UInt64
         let token: UUID?
+        let productID: String
         var revoked = false
         var finished = false
     }
 
     var behavior = Behavior.succeed
-    var catalog = [StoreProduct(id: EggStore.productID, displayPrice: "$0.99", isConsumable: true)]
+    var catalog = [StoreProduct(id: EggStore.productID, displayPrice: "$0.99")]
     var loadFails = false
     private(set) var records: [Record] = []
     private(set) var lastToken: UUID?
@@ -25,8 +26,8 @@ final class FakePaymentGateway: PaymentGateway {
 
     /// 模擬一筆已付款的交易（未完成，直到 App 呼叫 finish）。
     @discardableResult
-    func buy(token: UUID?) -> PaymentTransaction {
-        let record = Record(id: nextID, token: token)
+    func buy(token: UUID?, productID: String = EggStore.productID) -> PaymentTransaction {
+        let record = Record(id: nextID, token: token, productID: productID)
         nextID += 1
         records.append(record)
         return snapshot(record)
@@ -35,6 +36,11 @@ final class FakePaymentGateway: PaymentGateway {
     /// 家長核准之前卡住的購買。
     @discardableResult
     func approvePending() -> PaymentTransaction { buy(token: lastToken) }
+
+    /// 這筆交易現在的樣子（退款後會帶退款日期）。
+    func current(_ id: UInt64) -> PaymentTransaction? {
+        records.first { $0.id == id }.map(snapshot)
+    }
 
     func refund(_ id: UInt64) {
         guard let index = records.firstIndex(where: { $0.id == id }) else { return }
@@ -49,7 +55,7 @@ final class FakePaymentGateway: PaymentGateway {
     private func snapshot(_ record: Record) -> PaymentTransaction {
         PaymentTransaction(
             id: record.id,
-            productID: EggStore.productID,
+            productID: record.productID,
             appAccountToken: record.token,
             revocationDate: record.revoked ? Date() : nil,
             finish: { [weak self] in self?.markFinished(record.id) }
@@ -73,6 +79,8 @@ final class FakePaymentGateway: PaymentGateway {
         case .cancel: return .cancelled
         case .pending: return .pending
         case .fail: throw Failure()
+        case .unverified: return .unverified
+        case .unknown: return .unknown
         case .returnPrevious:
             guard let previous = records.last else { throw Failure() }
             return .success(snapshot(previous))
@@ -87,5 +95,8 @@ final class FakePaymentGateway: PaymentGateway {
 
     func allTransactions() async -> [PaymentTransaction] { records.map(snapshot) }
     func unfinishedTransactions() async -> [PaymentTransaction] { records.filter { !$0.finished }.map(snapshot) }
-    func currentEntitlements() async -> [PaymentTransaction] { [] }
+    /// 舊版買的蛋（不是現在這個商品）且沒被退款的，才算目前的權益。
+    func currentEntitlements() async -> [PaymentTransaction] {
+        records.filter { $0.productID != EggStore.productID && !$0.revoked }.map(snapshot)
+    }
 }

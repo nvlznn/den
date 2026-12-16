@@ -5,7 +5,6 @@ import UIKit
 struct StoreProduct: Sendable, Equatable {
     let id: String
     let displayPrice: String
-    let isConsumable: Bool
 }
 
 /// 已驗證過的交易。`finish` 通知 Apple 這筆已交付。
@@ -43,7 +42,7 @@ final class StoreKitGateway: PaymentGateway {
     func products(for ids: [String]) async throws -> [StoreProduct] {
         let found = try await Product.products(for: ids)
         loaded = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return found.map { StoreProduct(id: $0.id, displayPrice: $0.displayPrice, isConsumable: $0.type == .consumable) }
+        return loaded.values.sorted { $0.id < $1.id }.map { StoreProduct(id: $0.id, displayPrice: $0.displayPrice) }
     }
 
     /// 前景的畫面（先找使用中的，再找暫時被蓋住的）。都不在前景就交給系統決定，不要掛在看不見的視窗上。
