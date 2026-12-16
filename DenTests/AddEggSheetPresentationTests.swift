@@ -51,7 +51,7 @@ struct AddEggSheetPresentationTests {
         return created
     }
 
-    private func present<Content: View>(_ content: (CharacterLibrary) -> Content) async throws {
+    private func present<Content: View>(depth: Int, _ content: (CharacterLibrary) -> Content) async throws {
         let schema = Schema([FocusSession.self, FocusTag.self, CharacterLibrary.self, FocusContribution.self, EggPurchase.self])
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         var collection = CharacterCollection(shuffledIDs: PetSprites.characters.map(\.id))
@@ -77,18 +77,27 @@ struct AddEggSheetPresentationTests {
         window.makeKeyAndVisible()
         defer { window.rootViewController = previous }
 
-        // 等兩層 Sheet 都彈出來、畫過幾次。
-        try await Task.sleep(for: .seconds(2))
-        #expect(host.presentedViewController != nil)
+        // 等 Sheet 一層層彈出來（最多 10 秒），再多等一下讓內容畫過幾次。
+        func presentedDepth() -> Int {
+            var count = 0
+            var top: UIViewController? = host
+            while let next = top?.presentedViewController { count += 1; top = next }
+            return count
+        }
+        for _ in 0..<100 where presentedDepth() < depth {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try await Task.sleep(for: .seconds(1))
+        #expect(presentedDepth() >= depth)
     }
 }
 
 extension AddEggSheetPresentationTests {
     @Test func addEggSheetOpensAsASingleSheet() async throws {
-        try await present { SingleHarness(library: $0) }
+        try await present(depth: 1) { SingleHarness(library: $0) }
     }
 
     @Test func addEggSheetOpensInsideTheCharacterSheet() async throws {
-        try await present { NestedHarness(library: $0) }
+        try await present(depth: 2) { NestedHarness(library: $0) }
     }
 }
