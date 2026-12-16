@@ -36,6 +36,9 @@ struct CharacterCollection: Codable, Equatable, Sendable {
     var revealed: Set<String>
     /// Names the user gave after hatching. Missing means the species name.
     private(set) var nicknames: [String: String] = [:]
+    /// 舊版的手動排序，現在不用了。只原樣讀進來、寫回去：舊版 app 還共用同一份 iCloud 資料，
+    /// 新版把它洗掉的話，舊版會一直重寫它。舊版都淘汰後可以拿掉。
+    private var legacyDisplayOrder: [String] = []
 
     static let maxNameLength = 20
     static let friendsPerEgg = 5
@@ -57,7 +60,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
             .union(paidEggs.compactMap(characterID(for:)))
         return order.filter { owned.contains($0) }
     }
-    /// 角色列表的順序：專注時間由多到少，時間一樣就照圖鑑順序。使用者不能自己排。
+    /// 角色列表的順序：專注時間由多到少，時間一樣就照蛋的抽取順序（`order`）。使用者不能自己排。
     func rankedIDs(totals: [String: TimeInterval]) -> [String] {
         CharacterRanking.sorted(ownedIDs, totals: totals)
     }
@@ -153,7 +156,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
 
     // Preserve data from the earlier single-color development build as well.
     private enum CodingKeys: String, CodingKey {
-        case order, freeIDs, legacyIDs, paidEggs, purchasedIDs, friendEggIDs, revealed, nicknames, freeCount, legacyCount, paidSlots
+        case order, freeIDs, legacyIDs, paidEggs, purchasedIDs, friendEggIDs, revealed, nicknames, displayOrder, freeCount, legacyCount, paidSlots
     }
 
     init(from decoder: Decoder) throws {
@@ -163,6 +166,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
         purchasedIDs = try data.decodeIfPresent(Set<String>.self, forKey: .purchasedIDs) ?? []
         friendEggIDs = try data.decodeIfPresent([String].self, forKey: .friendEggIDs) ?? []
         nicknames = try data.decodeIfPresent([String: String].self, forKey: .nicknames) ?? [:]
+        legacyDisplayOrder = try data.decodeIfPresent([String].self, forKey: .displayOrder) ?? []
         if let free = try data.decodeIfPresent([String].self, forKey: .freeIDs) {
             freeIDs = free
             legacyIDs = try data.decode(Set<String>.self, forKey: .legacyIDs)
@@ -188,5 +192,6 @@ struct CharacterCollection: Codable, Equatable, Sendable {
         if !friendEggIDs.isEmpty { try data.encode(friendEggIDs, forKey: .friendEggIDs) }
         try data.encode(revealed, forKey: .revealed)
         if !nicknames.isEmpty { try data.encode(nicknames, forKey: .nicknames) }
+        if !legacyDisplayOrder.isEmpty { try data.encode(legacyDisplayOrder, forKey: .displayOrder) }
     }
 }

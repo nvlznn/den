@@ -172,22 +172,25 @@ struct CharacterCollectionTests {
     }
 
     @Test func listIsRankedByFocusTimeAndTiesFollowTheDeck() {
-        let collection = CharacterCollection(legacyIDs: ["mochi", "drop", "orb"], shuffledIDs: ids)
+        let collection = CharacterCollection(legacyIDs: ["mochi", "drop", "orb", "cloud"], shuffledIDs: ids)
         let owned = collection.ownedIDs
+        #expect(owned.count == 4)
+        // 沒有時間：照擁有順序。
         #expect(collection.rankedIDs(totals: [:]) == owned)
-        let ranked = collection.rankedIDs(totals: ["drop": 60, "orb": 600])
-        #expect(ranked.prefix(2) == ["orb", "drop"])
-        #expect(Set(ranked) == Set(owned))
+        // 時間多的在前；兩隻一樣多（不是 0）的照擁有順序；沒擁有的角色的時間不影響。
+        let tied = [owned[1], owned[2]]
+        let ranked = collection.rankedIDs(totals: [owned[3]: 900, tied[0]: 60, tied[1]: 60, "doudou": 99999])
+        #expect(ranked == [owned[3], tied[0], tied[1], owned[0]])
         #expect(collection.order == ids)
     }
 
-    @Test func savesWithAnOldCustomOrderStillDecodeAndIgnoreIt() throws {
-        // 以前版本存過手動排序（displayOrder）；現在不用了，讀進來要忽略、不能壞。
+    @Test func savesWithAnOldCustomOrderIgnoreItButKeepItForOlderApps() throws {
+        // 舊版存過手動排序（displayOrder）。新版不使用，但要原樣寫回，舊版 app 才不會一直重寫。
         let json = #"{"order":["fangfang","mochi","orb","drop","cloud","doudou"],"freeIDs":["mochi"],"legacyIDs":["drop"],"paidEggs":[],"purchasedIDs":[],"revealed":[],"displayOrder":["drop","mochi"]}"#
         let collection = try JSONDecoder().decode(CharacterCollection.self, from: Data(json.utf8))
         #expect(collection.rankedIDs(totals: [:]) == collection.ownedIDs)
         let text = try String(decoding: JSONEncoder().encode(collection), as: UTF8.self)
-        #expect(!text.contains("displayOrder"))
+        #expect(text.contains(#""displayOrder":["drop","mochi"]"#))
     }
 
     @Test func oldSingleColorDevelopmentSaveMigratesWithoutLosingSpecies() throws {
