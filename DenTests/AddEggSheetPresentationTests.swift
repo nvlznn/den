@@ -70,12 +70,16 @@ struct AddEggSheetPresentationTests {
             .environment(NetworkMonitor())
             .modelContainer(container)
 
+        precondition(depth > 0)
         let host = UIHostingController(rootView: root)
         let window = try window()
         let previous = window.rootViewController
         window.rootViewController = host
         window.makeKeyAndVisible()
-        defer { window.rootViewController = previous }
+        defer {
+            host.dismiss(animated: false)
+            window.rootViewController = previous
+        }
 
         // 等 Sheet 一層層彈出來（最多 10 秒），再多等一下讓內容畫過幾次。
         func presentedDepth() -> Int {
@@ -87,8 +91,12 @@ struct AddEggSheetPresentationTests {
         for _ in 0..<100 where presentedDepth() < depth {
             try await Task.sleep(for: .milliseconds(100))
         }
-        try await Task.sleep(for: .seconds(1))
-        #expect(presentedDepth() >= depth)
+        if presentedDepth() < depth {
+            Issue.record("Waited 10 s: only \(presentedDepth()) of \(depth) sheet levels appeared")
+        }
+        // 內容的 body 比 sheet 出現晚一點才第一次求值；缺環境物件的閃退就在這時發生。
+        try await Task.sleep(for: .seconds(2))
+        #expect(presentedDepth() == depth, "Expected exactly \(depth) sheet level(s)")
     }
 }
 
