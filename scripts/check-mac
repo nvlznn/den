@@ -4,12 +4,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+# 沒加進 git 的原始檔也會被 Xcode 編進去，結果就對不上 commit。
+if [ -n "$(git status --porcelain --untracked-files=no)$(git status --porcelain Den DenTests DenLiveActivity)" ]; then
   echo "error: commit first, the result is recorded on HEAD" >&2
   exit 1
 fi
 
 commit=$(git rev-parse HEAD)
+if ! gh api "repos/{owner}/{repo}/commits/$commit" --silent; then
+  echo "error: push first, GitHub does not have ${commit:0:7}" >&2
+  exit 1
+fi
+
 mkdir -p build
 state=success
 xcodebuild test -project Den.xcodeproj -scheme Den \

@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 fail() {
-  echo "error: $1" >&2
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error::$1"; else echo "error: $1" >&2; fi
   exit 1
 }
 
@@ -23,9 +23,9 @@ check_presentations() {
 # DenApp 注入的環境物件、CarriedEnvironment 讀的、Inject 的，三邊的「名稱」要完全一樣。
 check_environment_objects() {
   local injected declared applied
-  injected=$(grep -oE '\.environment\([A-Za-z0-9_.]+\)' Den/DenApp.swift | sed -E 's/.*\((.*)\)/\1/' | sort)
-  declared=$(grep -E '^[[:space:]]*@Environment\([A-Za-z0-9_]+\.self\)' Den/Views/AppPresentation.swift | sed -E 's/.*private var ([A-Za-z0-9_]+):.*/\1/' | sort)
-  applied=$(grep -oE 'Inject\(object: [A-Za-z0-9_]+\)' Den/Views/AppPresentation.swift | sed -E 's/.*: (.*)\)/\1/' | sort)
+  injected=$(grep -oE '\.environment\([A-Za-z0-9_.]+\)' Den/DenApp.swift | sed -E 's/.*\((.*)\)/\1/' | sort || true)
+  declared=$(grep -E '^[[:space:]]*@Environment\([A-Za-z0-9_]+\.self\)' Den/Views/AppPresentation.swift | sed -E 's/.*private var ([A-Za-z0-9_]+):.*/\1/' | sort || true)
+  applied=$(grep -oE 'Inject\(object: [A-Za-z0-9_]+\)' Den/Views/AppPresentation.swift | sed -E 's/.*: (.*)\)/\1/' | sort || true)
   if [ -z "$injected" ] || [ "$injected" != "$declared" ] || [ "$declared" != "$applied" ]; then
     fail "Environment object names differ. DenApp: [$(echo $injected)] CarriedEnvironment: [$(echo $declared)] Inject: [$(echo $applied)]"
   fi
@@ -33,7 +33,7 @@ check_environment_objects() {
 
 # 現有違規要和清單完全相同：多了是新違規，少了就把清單那行刪掉。清單只能變短。
 check_layers() {
-  local pattern='^(@[A-Za-z_]+ )*import (struct |class |enum |protocol |func )?'
+  local pattern='^[[:space:]]*((@[A-Za-z_]+(\([^)]*\))?|public|package|internal|fileprivate|private)[[:space:]]+)*import[[:space:]]+((struct|class|enum|protocol|func|typealias|let|var)[[:space:]]+)?'
   local found known
   found=$({
     grep -rnE "$pattern" Den/Core --include='*.swift' | grep -vE 'import (Foundation|Observation)$' || true
@@ -69,17 +69,24 @@ newest_iphone() {
 
 # 測試時 app 不開畫面、不連 iCloud（見 DenApp.isHostingTests），所以不用簽名。
 run_tests() {
-  local simulator status=0
+  local simulator already_booted status=0
   simulator=$(newest_iphone) || fail "No iPhone simulator available"
+  already_booted=$(xcrun simctl list devices booted | grep "$simulator" || true)
   mkdir -p build
   rm -rf build/TestResults.xcresult
   xcodebuild test -project Den.xcodeproj -scheme Den \
     -destination "id=$simulator" \
     -resultBundlePath build/TestResults.xcresult \
-    CODE_SIGNING_ALLOWED=NO > build/xcodebuild.log 2>&1 || status=$?
-  xcrun simctl shutdown "$simulator" 2>/dev/null || true
-  grep -E '(error:|✘|Test run|\*\* TEST)' build/xcodebuild.log || true
-  [ "$status" -eq 0 ] || fail "Tests failed, see build/xcodebuild.log"
+    CODE_SIGNING_ALLOWED=NO 2>&1 \
+    | tee build/xcodebuild.log \
+    | { grep --line-buffered -E '(error|warning: unhandled|✘|✔︎? Suite|Test run|\*\* TEST)' || true; } || status=$?
+  if [ -z "$already_booted" ]; then
+    xcrun simctl shutdown "$simulator" 2>/dev/null || true
+  fi
+  if [ "$status" -ne 0 ]; then
+    tail -40 build/xcodebuild.log
+    fail "Tests failed, see build/xcodebuild.log"
+  fi
 }
 
 check_presentations
