@@ -69,7 +69,7 @@ final class OtherDeviceTimers: OtherDevices {
     }
 
     /// 首頁要顯示的那一筆：別台、不是殘留的，最晚開始的優先。
-    func latestOther(at now: Date = .now) -> Entry? {
+    func latestOther(at now: Date) -> Entry? {
         Self.latestOther(in: entries, excluding: deviceID, at: now)
     }
 

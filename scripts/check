@@ -51,9 +51,9 @@ check_layers() {
   if grep -rnE "$import" Den/Models Den/Application --include='*.swift' | grep -vE 'import[[:space:]]+(Foundation|Observation|SwiftData|CryptoKit)[[:space:]]*(//.*)?$'; then
     fail "Den/Models and Den/Application must not use UI or system frameworks: put them in Den/System"
   fi
-  check_references Den/Core Den/Application Den/Models Den/System Den/LiveActivity Den/Social Den/Community Den/Purchases Den/Views Den/Widget
-  check_references Den/Models Den/Application Den/System Den/LiveActivity Den/Social Den/Community Den/Purchases Den/Views Den/Widget
-  check_references Den/Application Den/System Den/LiveActivity Den/Social Den/Community Den/Purchases Den/Views Den/Widget
+  check_references Den/Core Den/Application Den/Models Den/System Den/LiveActivity Den/Social Den/Community Den/Purchases Den/Views Den/Widget Den/DenApp.swift Den/ScreenshotDemo.swift
+  check_references Den/Models Den/Application Den/System Den/LiveActivity Den/Social Den/Community Den/Purchases Den/Views Den/Widget Den/DenApp.swift Den/ScreenshotDemo.swift
+  check_references Den/Application Den/System Den/LiveActivity Den/Social Den/Community Den/Purchases Den/Views Den/Widget Den/DenApp.swift Den/ScreenshotDemo.swift
   if grep -rnE "${import}(CloudKit|CoreData|StoreKit)" Den/Views --include='*.swift'; then
     fail "Den/Views must not talk to iCloud, Core Data or StoreKit directly"
   fi
