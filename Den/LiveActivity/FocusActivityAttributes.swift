@@ -1,6 +1,15 @@
 import ActivityKit
 import Foundation
 
+/// Live Activity 的樣式。預設是 Liquid Glass：只有明確選 Classic 才是 Classic，
+/// 沒有值（更新 app 前就開始的 Live Activity）或不認得的值都當 Glass。
+enum LiveActivityAppearance {
+    static let key = "liveActivityAppearance"
+    static let glass = "glass"
+    static let classic = "classic"
+    static let `default` = glass
+}
+
 /// 鎖定畫面與動態島上的計時。時間由系統用 `Text(timerInterval:)` 自己更新；
 /// 只有暫停、繼續的時候 app 才會更新一次內容。
 struct FocusActivityAttributes: ActivityAttributes {
@@ -14,6 +23,7 @@ struct FocusActivityAttributes: ActivityAttributes {
         /// 暫停時要顯示的固定文字（例如 `12:34`、`+0:45`）。暫停時不靠任何計時元件，直接顯示它，數字才一定不動。
         var pausedText: String?
         var appearance: String? = nil
+        var usesGlass: Bool { appearance != LiveActivityAppearance.classic }
         var displayCharacterID: String? = nil
         /// 專注中換標籤後的名字；沒有就用 `FocusActivityAttributes.tagName`。
         var tagName: String? = nil

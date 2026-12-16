@@ -51,7 +51,7 @@ private struct LockScreenView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        if #available(iOS 26.0, *), state.appearance == "glass", !reduceTransparency {
+        if #available(iOS 26.0, *), state.usesGlass, !reduceTransparency {
             content
                 .activityBackgroundTint(Color.black.opacity(Self.glassBackgroundOpacity))
         } else {

@@ -149,5 +149,18 @@ struct SnapshotAndSyncTests {
         let json = #"{"startedAt": 700000000}"#
         let state = try JSONDecoder().decode(FocusActivityAttributes.ContentState.self, from: Data(json.utf8))
         #expect(state.endsAt == nil && state.appearance == nil && state.tagName == nil)
+        // 沒有樣式欄位的舊 Live Activity 也要是 Liquid Glass。
+        #expect(state.usesGlass)
+    }
+
+    @Test func liveActivityIsGlassUnlessClassicIsChosen() {
+        func state(_ appearance: String?) -> FocusActivityAttributes.ContentState {
+            .init(startedAt: now, endsAt: nil, pausedAt: nil, pausedText: nil, appearance: appearance)
+        }
+        #expect(state(nil).usesGlass)
+        #expect(state("glass").usesGlass)
+        #expect(state("something-new").usesGlass)
+        #expect(!state("classic").usesGlass)
+        #expect(LiveActivityAppearance.default == LiveActivityAppearance.glass)
     }
 }

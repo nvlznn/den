@@ -4,7 +4,7 @@ struct SettingsView: View {
     @Environment(CommunityFocusStore.self) private var community
     @Environment(EggStore.self) private var store
     @Environment(FocusController.self) private var controller
-    @AppStorage("liveActivityAppearance") private var appearance = "glass"
+    @AppStorage(LiveActivityAppearance.key) private var appearance = LiveActivityAppearance.default
     @AppStorage(DayBoundary.key, store: DayBoundary.store) private var dayStartHour = DayBoundary.defaultHour
     @AppStorage(CountdownNotifier.ignoreFocusKey) private var ignoreFocus = false
     @AppStorage(DenAlarm.modeKey) private var alarmMode = false
@@ -60,8 +60,8 @@ struct SettingsView: View {
             Form {
                 Section {
                     Picker("Live Activity", selection: $appearance) {
-                        Text("Classic").tag("classic")
-                        Text("Liquid Glass").tag("glass")
+                        Text("Classic").tag(LiveActivityAppearance.classic)
+                        Text("Liquid Glass").tag(LiveActivityAppearance.glass)
                     }
                     Picker("Day Ends", selection: $dayStartHour) {
                         ForEach(DayBoundary.hours, id: \.self) { hour in

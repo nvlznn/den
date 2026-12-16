@@ -72,7 +72,7 @@ struct DenApp: App {
         let defaults = UserDefaults.standard
         let doneKey = "liveActivityGlassReset"
         guard !defaults.bool(forKey: doneKey) else { return }
-        defaults.set("glass", forKey: "liveActivityAppearance")
+        defaults.set(LiveActivityAppearance.glass, forKey: LiveActivityAppearance.key)
         defaults.set(true, forKey: doneKey)
     }
 

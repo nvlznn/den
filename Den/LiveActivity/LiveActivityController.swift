@@ -63,7 +63,7 @@ extension FocusActivityAttributes.ContentState {
             endsAt: session.plannedEnd,
             pausedAt: session.pausedAt,
             pausedText: pausedText,
-            appearance: UserDefaults.standard.string(forKey: "liveActivityAppearance") ?? "glass"
+            appearance: UserDefaults.standard.string(forKey: LiveActivityAppearance.key) ?? LiveActivityAppearance.default
         )
     }
 }
