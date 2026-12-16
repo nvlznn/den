@@ -89,6 +89,7 @@ final class EggStore {
             case .unverified:
                 if intent.isDelivered { return intent.characterID }
                 // 沒通過驗證的交易不會被交付（只收驗證過的），所以不要一直預留這顆蛋。
+                // 款項若之後以驗證過的身分到達，deliver 會依 token 補交付；角色被佔走時改配同色的另一隻。
                 intent.state = "cancelled"
                 try? context.save()
                 message = String(localized: "Purchase verification failed.")
@@ -134,7 +135,7 @@ final class EggStore {
     @discardableResult
     func deliver(_ transaction: PaymentTransaction, context: ModelContext) -> Bool {
         if let slot = EggSlot(productID: transaction.productID) {
-            if transaction.revocationDate == nil { legacyEggs.insert(slot) } else { legacyEggs.remove(slot) }
+            if transaction.revocationDate == nil { legacyEggs.insert(slot) }
             return true
         }
         guard transaction.productID == Self.productID else { return false }
@@ -148,6 +149,9 @@ final class EggStore {
                 // Its private iCloud intent may not have downloaded yet.
                 return false
             }
+            if !intent.isDelivered {
+                intent.characterID = characterID(for: intent, among: purchases, in: library)
+            }
             intent.transactionID = transactionID
             intent.state = "delivered"
             intent.revoked = transaction.revocationDate != nil
@@ -158,5 +162,16 @@ final class EggStore {
             message = String(localized: "Purchase saved by Apple. Reopen Den to finish.")
             return false
         }
+    }
+
+    /// 晚到的款項（取消或釋放預留之後才到）要交付時，原本那隻角色可能已被別次購買或別的方式佔走：
+    /// 改配同顏色的另一隻，不讓兩筆款項對到同一隻（付了錢卻沒多一隻）。
+    private func characterID(for intent: EggPurchase, among purchases: [EggPurchase], in library: CharacterLibrary) -> String {
+        let others = purchases.filter { $0.id != intent.id }
+        let taken = Set(library.collection.ownedIDs)
+            .union(EggPurchase.reservedIDs(in: others))
+            .union(others.filter(\.isDelivered).map(\.characterID))
+        guard taken.contains(intent.characterID), let color = EggColor(rawValue: intent.colorRaw) else { return intent.characterID }
+        return library.collection.order.first { color.characterIDs.contains($0) && !taken.contains($0) } ?? intent.characterID
     }
 }

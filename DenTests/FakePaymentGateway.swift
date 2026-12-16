@@ -4,7 +4,7 @@ import Foundation
 /// 記憶體裡的假付款：不碰 StoreKit，所以在任何 iOS 版本結果都一樣。
 @MainActor
 final class FakePaymentGateway: PaymentGateway {
-    enum Behavior { case succeed, cancel, pending, fail, returnPrevious, unverified, unknown }
+    enum Behavior { case succeed, cancel, pending, fail, returnPrevious, unverified, unknown, productMissing }
 
     struct Record {
         let id: UInt64
@@ -83,6 +83,7 @@ final class FakePaymentGateway: PaymentGateway {
         case .fail: throw Failure()
         case .unverified: return .unverified
         case .unknown: return .unknown
+        case .productMissing: throw PaymentError.productUnavailable
         case .returnPrevious:
             guard let previous = records.last else { throw Failure() }
             return .success(snapshot(previous))

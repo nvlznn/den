@@ -5,8 +5,9 @@ import SwiftUI
 /// SwiftUI 會直接中止，也就是按 Add Egg 就閃退。iPhone 沒有這個問題。
 /// 所以在「彈出的那一層」把物件讀出來，再明確傳給彈出的畫面。
 /// App 裡一律用 `appSheet` / `appFullScreenCover` / `appPopover`，不要直接用 `.sheet` / `.fullScreenCover` / `.popover`（CI 會檢查）。
-/// 新增環境物件時：在 `DenApp` 注入，也在下面的 `CarriedEnvironment` 加一行（CI 會檢查兩邊一致）。
-/// 彈出層要帶過去的環境物件，清單只寫在這一處（`DenApp` 注入的也要在這裡，CI 會比對名稱）。
+/// 新增環境物件時要改四處，名稱要一樣：`DenApp` 注入、`CarriedEnvironment` 的屬性、`Carried` 的欄位與 `snapshot`、`apply` 裡的 `Inject`。
+/// CI 比對 `DenApp`、`CarriedEnvironment`、`Inject` 三邊的名稱（用名稱，不是型別）。
+/// 讀出目前的環境物件。
 @MainActor
 private struct CarriedEnvironment: DynamicProperty {
     @Environment(FocusController.self) private var controller: FocusController?
@@ -65,11 +66,11 @@ private struct AppSheet<Sheet: View>: ViewModifier {
     private let carried = CarriedEnvironment()
 
     func body(content: Content) -> some View {
-        let carried = carried.snapshot
+        let snapshot = carried.snapshot
         if fullScreen {
-            content.fullScreenCover(isPresented: $isPresented) { carried.apply(to: sheet()) }
+            content.fullScreenCover(isPresented: $isPresented) { snapshot.apply(to: sheet()) }
         } else {
-            content.sheet(isPresented: $isPresented) { carried.apply(to: sheet()) }
+            content.sheet(isPresented: $isPresented) { snapshot.apply(to: sheet()) }
         }
     }
 }
@@ -81,11 +82,11 @@ private struct AppItemSheet<Item: Identifiable, Sheet: View>: ViewModifier {
     private let carried = CarriedEnvironment()
 
     func body(content: Content) -> some View {
-        let carried = carried.snapshot
+        let snapshot = carried.snapshot
         if fullScreen {
-            content.fullScreenCover(item: $item) { carried.apply(to: sheet($0)) }
+            content.fullScreenCover(item: $item) { snapshot.apply(to: sheet($0)) }
         } else {
-            content.sheet(item: $item) { carried.apply(to: sheet($0)) }
+            content.sheet(item: $item) { snapshot.apply(to: sheet($0)) }
         }
     }
 }
@@ -96,8 +97,8 @@ private struct AppPopover<Popover: View>: ViewModifier {
     private let carried = CarriedEnvironment()
 
     func body(content: Content) -> some View {
-        let carried = carried.snapshot
-        return content.popover(isPresented: $isPresented) { carried.apply(to: popover()) }
+        let snapshot = carried.snapshot
+        content.popover(isPresented: $isPresented) { snapshot.apply(to: popover()) }
     }
 }
 

@@ -38,20 +38,27 @@ struct FocusControllerTests {
         try context.fetch(FetchDescriptor<FocusSession>(sortBy: [SortDescriptor(\.startedAt)]))
     }
 
-    /// 從 `minutesAgo` 分鐘前開始計時，然後按 End。
-    private func focus(minutesAgo: Double, tagID: UUID? = nil, character: String? = nil) {
+    /// 從 `minutesAgo` 分鐘前開始計時，然後按 End。回傳按完 End 之後量到的時間：
+    /// 實際的結束時間一定不晚於它，所以時長有確定的上下限，機器再慢也不會讓測試時好時壞。
+    @discardableResult
+    private func focus(minutesAgo: Double, tagID: UUID? = nil, character: String? = nil) -> Date {
         controller.timer.start(.stopwatch, tagID: tagID ?? tag.id, characterID: character ?? characterID,
                                at: .now.addingTimeInterval(-minutesAgo * 60))
         controller.endTapped(context: context)
+        return .now
     }
 
     @Test func endSavesTheSessionAndCelebrates() throws {
-        focus(minutesAgo: 30)
+        let before = Date.now
+        let measuredAfter = focus(minutesAgo: 30)
         let saved = try sessions()
         #expect(saved.count == 1)
         #expect(saved.first?.tag?.id == tag.id)
         #expect(saved.first?.characterID == characterID)
-        #expect(abs((saved.first?.duration ?? 0) - 1800) < 5)
+        // 開始時間在 `before` 之後算起的 30 分鐘前，所以至少 30 分鐘；最多是量到的實際經過時間。
+        let duration = saved.first?.duration ?? 0
+        #expect(duration >= 1800 - 1)
+        #expect(duration <= measuredAfter.timeIntervalSince(before) + 1800 + 1)
         #expect(saved.first?.isManual == false)
         #expect(try context.fetchCount(FetchDescriptor<FocusContribution>()) == 1)
 
@@ -89,13 +96,19 @@ struct FocusControllerTests {
     @Test func onlyTheGapNextToAnotherDevicesRecordIsSaved() throws {
         // 另一台已經存了前半段。
         let otherStart = Date.now.addingTimeInterval(-1800)
-        context.insert(FocusSession(startedAt: otherStart, endedAt: otherStart.addingTimeInterval(900), tag: tag, characterID: characterID))
+        let otherEnd = otherStart.addingTimeInterval(900)
+        context.insert(FocusSession(startedAt: otherStart, endedAt: otherEnd, tag: tag, characterID: characterID))
         try context.save()
-        focus(minutesAgo: 30)
+        let measuredAfter = focus(minutesAgo: 30)
         let saved = try sessions()
         #expect(saved.count == 2)
-        #expect(abs(saved[1].duration - 900) < 5)
-        #expect(abs((controller.celebration?.duration ?? 0) - 900) < 5)
+        // 只存接在另一台紀錄後面的那一段：從 otherEnd 到按下 End，至少 15 分鐘，最多是量到的實際經過時間。
+        let upper = measuredAfter.timeIntervalSince(otherEnd) + 1
+        #expect(saved[1].duration >= 900 - 1)
+        #expect(saved[1].duration <= upper)
+        let celebrated = controller.celebration?.duration ?? 0
+        #expect(celebrated >= 900 - 1)
+        #expect(celebrated <= upper)
     }
 
     @Test func crossingALevelHatchesTheEggAndNamingIsSaved() throws {

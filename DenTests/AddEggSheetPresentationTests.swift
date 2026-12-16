@@ -50,11 +50,15 @@ struct AddEggSheetPresentationTests {
         @Environment(EggStore.self) private var store
         @Environment(SocialStore.self) private var social
 
-        var body: some View { Text(store.message ?? "x").padding() }
+        var body: some View {
+            // 兩個物件都讀：少任何一個，Mac 上就會中止。
+            Text("\(String(describing: type(of: store))) \(String(describing: type(of: social)))")
+                .padding()
+                .presentationCompactAdaptation(.popover)
+        }
     }
 
     fileprivate struct PopoverHarness: View {
-        let library: CharacterLibrary
         @State private var shown = true
 
         var body: some View {
@@ -71,7 +75,7 @@ struct AddEggSheetPresentationTests {
         return created
     }
 
-    private func present<Content: View>(depth: Int, _ content: (CharacterLibrary) -> Content) async throws {
+    private func present<Content: View>(depth: Int, inspect: (UIViewController) -> Void = { _ in }, _ content: (CharacterLibrary) -> Content) async throws {
         guard depth > 0 else {
             Issue.record("depth must be at least 1")
             return
@@ -135,6 +139,7 @@ struct AddEggSheetPresentationTests {
             // 內容的 body 比 sheet 出現晚一點才第一次求值；缺環境物件的閃退就在這時發生。
             try await Task.sleep(for: .seconds(2))
             #expect(presentedDepth() == depth, "Expected exactly \(depth) sheet level(s)")
+            if let top = host.presentedViewController { inspect(top) }
         } catch {
             await tearDown()
             throw error
@@ -153,6 +158,9 @@ extension AddEggSheetPresentationTests {
     }
 
     @Test func popoverContentCanReadEnvironmentObjects() async throws {
-        try await present(depth: 1) { PopoverHarness(library: $0) }
+        try await present(depth: 1, inspect: { top in
+            // 手機寬度下也要維持 popover，不能被改成 sheet（HomeView 的標籤選單靠這個）。
+            #expect(top.modalPresentationStyle == .popover)
+        }) { _ in PopoverHarness() }
     }
 }

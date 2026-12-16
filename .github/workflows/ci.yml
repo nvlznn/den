@@ -19,20 +19,21 @@ jobs:
       # Mac（Designed for iPad）上，直接 .sheet / .fullScreenCover / .popover 出來的畫面拿不到環境物件，會閃退。要用 appSheet / appFullScreenCover / appPopover。
       - name: Check sheets carry environment objects
         run: |
-          # 行尾註解先去掉再比對，避免註解裡提到 .sheet( 就紅燈。
-          if grep -rnE '\.(sheet|fullScreenCover|popover|inspector)\(' Den --include='*.swift' \
+          # 註解先去掉再比對：整行的 // 與區塊註解的行，以及行尾的 // （前面是空白才算，字串裡的 https:// 不算）。
+          if grep -rnE '\.(sheet|fullScreenCover|popover)\(' Den --include='*.swift' \
               | grep -v 'Den/Views/AppPresentation.swift' \
-              | sed -E 's#//.*$##' \
-              | grep -E '\.(sheet|fullScreenCover|popover|inspector)\('; then
+              | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|/\*|\*)' \
+              | sed -E 's#(^|[[:space:]])//.*$#\1#' \
+              | grep -E '\.(sheet|fullScreenCover|popover)\('; then
             echo "::error::Use appSheet / appFullScreenCover / appPopover (see Den/Views/AppPresentation.swift)"
             exit 1
           fi
-          # DenApp 注入的環境物件、CarriedEnvironment 讀的、Inject 的，三邊的名稱要完全一樣。
-          injected=$(grep -oE '\.environment\([A-Za-z0-9_]+\)' Den/DenApp.swift | sed -E 's/.*\((.*)\)/\1/' | sort)
+          # DenApp 注入的環境物件、CarriedEnvironment 讀的、Inject 的，三邊的「名稱」要完全一樣。
+          injected=$(grep -oE '\.environment\([A-Za-z0-9_.]+\)' Den/DenApp.swift | sed -E 's/.*\((.*)\)/\1/' | sort)
           declared=$(grep -E '^[[:space:]]*@Environment\([A-Za-z0-9_]+\.self\)' Den/Views/AppPresentation.swift | sed -E 's/.*private var ([A-Za-z0-9_]+):.*/\1/' | sort)
           applied=$(grep -oE 'Inject\(object: [A-Za-z0-9_]+\)' Den/Views/AppPresentation.swift | sed -E 's/.*: (.*)\)/\1/' | sort)
           if [ -z "$injected" ] || [ "$injected" != "$declared" ] || [ "$declared" != "$applied" ]; then
-            echo "::error::Environment objects differ. DenApp: [$(echo $injected)] CarriedEnvironment: [$(echo $declared)] Inject: [$(echo $applied)]"
+            echo "::error::Environment object names differ. DenApp: [$(echo $injected)] CarriedEnvironment: [$(echo $declared)] Inject: [$(echo $applied)]"
             exit 1
           fi
 

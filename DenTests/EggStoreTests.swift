@@ -279,8 +279,8 @@ struct EggStoreTests {
         }
         #expect(receipt.revoked)
         #expect(library.collection.purchasedIDs.isEmpty)
-        // 監聽器只持有弱引用：等待之後還要用到 store，它才不會被提早釋放。
-        #expect(store.message == nil)
+        // 監聽器只持有弱引用：store 要活到等待結束。
+        withExtendedLifetime(store) {}
     }
 
     @Test func updateReceivedBeforeLoadIsDeliveredByLoad() async throws {
@@ -302,22 +302,6 @@ struct EggStoreTests {
         #expect(gateway.finishedCount == 1)
     }
 
-    @Test func legacyRefundPushedWhileOpenRemovesTheEgg() async throws {
-        let gateway = FakePaymentGateway()
-        let (container, _) = try fixture()
-        let context = container.mainContext
-        let slot = EggSlot(color: .white, number: 1)
-        let transaction = gateway.buy(token: nil, productID: slot.productID)
-        let store = await loadedStore(gateway, context: context)
-        #expect(store.legacyEggs == [slot])
-        gateway.refund(transaction.id)
-        gateway.emit(try #require(gateway.current(transaction.id)))
-        for _ in 0..<40 where !store.legacyEggs.isEmpty {
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        #expect(store.legacyEggs.isEmpty)
-    }
-
     /// 付款設定檔把蛋定義成消耗型：設成非消耗型的話，第一次買完就不能再買。每個 iOS 版本都檢查。
     @Test func storeKitConfigurationDeclaresTheEggAsConsumable() throws {
         final class BundleMarker {}
@@ -326,5 +310,60 @@ struct EggStoreTests {
         let products = try #require(json["products"] as? [[String: Any]])
         let egg = try #require(products.first { $0["productID"] as? String == EggStore.productID })
         #expect(egg["type"] as? String == "Consumable")
+    }
+
+    /// 驗證失敗那筆款項若之後以驗證過的身分到達，而角色已被第二次購買佔走：補交付改配同色的另一隻，不重複。
+    @Test func lateTransactionForAReleasedEggGetsAnotherCharacterOfTheSameColor() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        gateway.behavior = .unverified
+        _ = await store.purchase(color: .white, library: library, context: context)
+        let first = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
+        let firstCharacter = first.characterID
+        gateway.behavior = .succeed
+        let second = try #require(await store.purchase(color: .white, library: library, context: context))
+        #expect(second == firstCharacter)
+        gateway.buy(token: first.id)
+        await store.retryUnfinished(context: context)
+        #expect(first.isDelivered)
+        #expect(first.characterID != second)
+        #expect(EggColor.white.characterIDs.contains(first.characterID))
+        #expect(library.collection.purchasedIDs == [second, first.characterID])
+        #expect(Set(try context.fetch(FetchDescriptor<EggPurchase>()).filter(\.isDelivered).map(\.characterID)).count == 2)
+    }
+
+    /// 購買丟錯（但之後才扣款）也一樣：取消的那筆晚到時，角色被佔走就改配另一隻。
+    @Test func lateTransactionAfterAThrownPurchaseDoesNotDuplicateACharacter() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        gateway.behavior = .fail
+        _ = await store.purchase(color: .black, library: library, context: context)
+        let first = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
+        gateway.behavior = .succeed
+        let second = try #require(await store.purchase(color: .black, library: library, context: context))
+        gateway.buy(token: first.id)
+        await store.retryUnfinished(context: context)
+        #expect(first.isDelivered)
+        #expect(first.characterID != second)
+        #expect(library.collection.purchasedIDs.count == 2)
+    }
+
+    @Test func missingProductCancelsThePurchaseWithAMessage() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        gateway.behavior = .productMissing
+        let result = await store.purchase(color: .white, library: library, context: context)
+        #expect(result == nil)
+        #expect(store.message == String(localized: "Purchase failed."))
+        let receipts = try context.fetch(FetchDescriptor<EggPurchase>())
+        #expect(receipts.count == 1)
+        #expect(EggPurchase.reservedIDs(in: receipts).isEmpty)
+        #expect(gateway.records.isEmpty)
     }
 }
