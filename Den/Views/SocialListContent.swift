@@ -11,28 +11,33 @@ struct SocialListContent<Content: View>: View {
 
     var body: some View {
         switch social.phase {
-        case .unknown, .loading:
-            ProgressView()
-        case .noAccount:
-            ContentUnavailableView("Sign In to iCloud", systemImage: "icloud.slash")
-        case .failed:
-            unableToLoad
-        case .needsProfile:
-            ProfileSetupView()
+        case .unknown, .loading: spinner
+        case .noAccount: placeholder(ContentUnavailableView("Sign In to iCloud", systemImage: "icloud.slash"))
+        case .failed: unableToLoad
+        case .needsProfile: ProfileSetupView()
         case .ready:
             switch firstLoad {
-            case .loading where isEmpty: ProgressView()
+            case .loading where isEmpty: spinner
             case .failed where isEmpty: unableToLoad
             default: content()
             }
         }
     }
 
+    private var spinner: some View { placeholder(ProgressView()) }
+
     private var unableToLoad: some View {
-        ContentUnavailableView {
+        placeholder(ContentUnavailableView {
             Label("Unable to Load", systemImage: "wifi.exclamationmark")
         } actions: {
             Button("Try Again") { Task { await load() } }
-        }
+        })
+    }
+
+    /// 底色跟清單一樣，換成清單時才不會閃一下。
+    private func placeholder(_ view: some View) -> some View {
+        view
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemGroupedBackground))
     }
 }
