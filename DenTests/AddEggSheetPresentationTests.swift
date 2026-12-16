@@ -52,6 +52,10 @@ struct AddEggSheetPresentationTests {
     }
 
     private func present<Content: View>(depth: Int, _ content: (CharacterLibrary) -> Content) async throws {
+        guard depth > 0 else {
+            Issue.record("depth must be at least 1")
+            return
+        }
         let schema = Schema([FocusSession.self, FocusTag.self, CharacterLibrary.self, FocusContribution.self, EggPurchase.self])
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         var collection = CharacterCollection(shuffledIDs: PetSprites.characters.map(\.id))
@@ -70,33 +74,45 @@ struct AddEggSheetPresentationTests {
             .environment(NetworkMonitor())
             .modelContainer(container)
 
-        precondition(depth > 0)
         let host = UIHostingController(rootView: root)
         let window = try window()
         let previous = window.rootViewController
         window.rootViewController = host
         window.makeKeyAndVisible()
-        defer {
-            host.dismiss(animated: false)
-            window.rootViewController = previous
-        }
+        defer { window.rootViewController = previous }
 
-        // 等 Sheet 一層層彈出來（最多 10 秒），再多等一下讓內容畫過幾次。
+        // 只算 sheet；StoreKit 失敗時冒出的警示框不算。
         func presentedDepth() -> Int {
             var count = 0
             var top: UIViewController? = host
-            while let next = top?.presentedViewController { count += 1; top = next }
+            while let next = top?.presentedViewController {
+                if !(next is UIAlertController) { count += 1 }
+                top = next
+            }
             return count
         }
+        // 先收掉所有 sheet 再換回原本的根畫面，避免影響下一個測試。
+        func tearDown() async throws {
+            host.dismiss(animated: false)
+            for _ in 0..<20 where host.presentedViewController != nil {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        }
+
+        // 等 Sheet 一層層彈出來（最多 10 秒）。
         for _ in 0..<100 where presentedDepth() < depth {
             try await Task.sleep(for: .milliseconds(100))
         }
-        if presentedDepth() < depth {
-            Issue.record("Waited 10 s: only \(presentedDepth()) of \(depth) sheet levels appeared")
+        let appeared = presentedDepth()
+        guard appeared >= depth else {
+            Issue.record("Waited 10 s: only \(appeared) of \(depth) sheet levels appeared")
+            try await tearDown()
+            return
         }
         // 內容的 body 比 sheet 出現晚一點才第一次求值；缺環境物件的閃退就在這時發生。
         try await Task.sleep(for: .seconds(2))
         #expect(presentedDepth() == depth, "Expected exactly \(depth) sheet level(s)")
+        try await tearDown()
     }
 }
 
