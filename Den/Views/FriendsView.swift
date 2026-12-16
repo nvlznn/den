@@ -9,7 +9,8 @@ struct FriendsView: View {
 
     var body: some View {
         NavigationStack {
-            content
+            SocialListContent(firstLoad: social.firstLoad, isEmpty: social.friends.isEmpty && social.requests.isEmpty,
+                              load: social.load) { friendList }
                 .navigationTitle("Friends")
                 .toolbar {
                     OfflineToolbarItem()
@@ -39,7 +40,8 @@ struct FriendsView: View {
                     LinkedPersonSheet(profileID: item.id)
                 }
         }
-        .task { await social.load() }
+        // 剛建立檔案時也要載入一次。
+        .task(id: social.me?.id) { await social.load() }
     }
 
     /// 有檔案之後才顯示連結帶進來的人；還沒建立的話，建好再跳。
@@ -49,26 +51,6 @@ struct FriendsView: View {
             return LinkedID(id: id)
         } set: {
             if $0 == nil { social.linkedProfileID = nil }
-        }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        switch social.phase {
-        case .unknown, .loading:
-            ProgressView()
-        case .noAccount:
-            ContentUnavailableView("Sign In to iCloud", systemImage: "icloud.slash")
-        case .failed:
-            ContentUnavailableView {
-                Label("Unable to Load", systemImage: "wifi.exclamationmark")
-            } actions: {
-                Button("Try Again") { Task { await social.load() } }
-            }
-        case .needsProfile:
-            ProfileSetupView()
-        case .ready:
-            friendList
         }
     }
 

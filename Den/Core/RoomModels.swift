@@ -1,6 +1,6 @@
 import Foundation
 
-/// 讀書房間的純邏輯：不碰網路，方便測試。CloudKit 的讀寫見 `RoomStore`。
+/// 讀書房間的純邏輯：不碰網路，方便測試。流程見 `RoomStore`，CloudKit 的讀寫見 `CloudKitSocialDatabase`。
 ///
 /// 公開資料庫的記錄只有建立者能改，所以房間拆成幾種記錄：
 /// - `RoomConfig`：房主寫的設定（房名、簡介、加入碼、成員名單、踢掉的人）。轉讓房主時，
@@ -92,6 +92,18 @@ struct RoomConfig: Hashable, Sendable {
         return copy
     }
 
+    func isOwned(by profileID: String) -> Bool { ownerID == profileID }
+
+    /// 能不能加入。被房主邀請（已經在名單上）不需要加入碼；人數上限另外檢查。
+    func admits(_ profileID: String, joinCode code: String) -> Bool {
+        !banned.contains(profileID) && (joinCode == code || members.contains(profileID))
+    }
+
+    /// 在名單上、但還沒有自己成員紀錄的人（邀請了還沒接受）。
+    func pendingMembers(joined: [String]) -> [String] {
+        members.filter { $0 != ownerID && !joined.contains($0) && !banned.contains($0) }
+    }
+
     /// 成員自己建的 RoomMember 紀錄。
     static func memberRecordName(roomID: String, profileID: String) -> String {
         "\(roomID)_\(profileID)"
@@ -134,9 +146,29 @@ struct RoomMemberEntry: Hashable, Sendable {
     var joinedAt: Date
 }
 
+/// 房主給某個人的邀請。
+struct RoomInvite: Hashable, Sendable {
+    /// 紀錄名稱。15.0 以前的邀請用的是另一種名稱，所以要記下來，不能每次重算。
+    let id: String
+    let roomID: String
+    let from: String
+    let to: String
+
+    init(id: String, roomID: String, from: String, to: String) {
+        self.id = id
+        self.roomID = roomID
+        self.from = from
+        self.to = to
+    }
+
+    init(roomID: String, from: String, to: String) {
+        self.init(id: RoomConfig.inviteRecordName(roomID: roomID, from: from, to: to), roomID: roomID, from: from, to: to)
+    }
+}
+
 enum RoomMembership {
     /// 有效成員，依加入時間排。房主一定算；其他人要在名單上或加入碼對，而且沒被踢。最多 8 人。
-    /// `entries` 要先驗證過建立者（`FriendEdge.isAuthentic` 同樣的做法）。
+    /// `entries` 都驗證過建立者（見 `RoomDatabase`）。
     static func members(config: RoomConfig, entries: [RoomMemberEntry]) -> [RoomMemberEntry] {
         let listed = Set(config.members)
         let banned = Set(config.banned)
@@ -192,41 +224,5 @@ enum RoomRanking {
             let y = liveSeconds(of: b, period: period, at: now)
             return x != y ? x > y : FriendProfile.byName(a, b)
         }
-    }
-}
-
-// MARK: - LCD 上的位置
-
-/// 房間 LCD：上面讀書區、下面休息區，每區 2 排、每排 4 個位置，8 個人都放得下。
-/// 每個人在兩區的位置一樣（同一欄、同一排），走進走出只是上下移動。
-enum RoomLayout {
-    static let columns = 72
-    static let rows = 116
-    static let perRow = 4
-    /// 每個位置寬 18 格：16 格的角色左右各留 1 格。
-    static let slotWidth = columns / perRow
-    /// 名字（小字約 3 格高）＋ 1 格空隙 ＋ 看書時最高 21 格的角色 ＋ 2 格空隙。
-    static let slotHeight = 27
-    /// 兩區之間的分隔線在第幾列。
-    static let dividerRow = 2 + slotHeight * 2 + 1
-
-    enum Zone: Hashable, Sendable {
-        case study
-        case rest
-    }
-
-    /// 第 `index` 個人在某一區時，角色的左上角（不含名字）。
-    static func origin(index: Int, zone: Zone) -> PixelPoint {
-        let column = index % perRow
-        let row = index / perRow
-        let top = zone == .study ? 2 : dividerRow + 3
-        return PixelPoint(
-            x: column * slotWidth + (slotWidth - PetSprites.size) / 2,
-            y: top + row * slotHeight + 4
-        )
-    }
-
-    static func zone(for pose: FocusStatus.Pose) -> Zone {
-        pose == .away ? .rest : .study
     }
 }

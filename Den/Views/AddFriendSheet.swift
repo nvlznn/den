@@ -7,7 +7,7 @@ struct AddFriendSheet: View {
 
     @State private var query = ""
     @State private var result: FriendProfile?
-    @State private var searched = false
+    @State private var problem: LocalizedStringKey?
     @State private var isSearching = false
 
     var body: some View {
@@ -35,9 +35,9 @@ struct AddFriendSheet: View {
                             FriendActionButton(person: result)
                         }
                     }
-                } else if searched {
+                } else if let problem {
                     Section {
-                        Text("No user found")
+                        Text(problem)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -52,18 +52,26 @@ struct AddFriendSheet: View {
             }
             .onChange(of: query) { _, _ in
                 result = nil
-                searched = false
+                problem = nil
             }
         }
     }
 
     private func search() {
-        guard !HandleRules.normalize(query).isEmpty else { return }
+        let handle = query
+        guard !HandleRules.normalize(handle).isEmpty else { return }
         isSearching = true
         Task {
-            result = await social.search(handle: query)
-            searched = true
-            isSearching = false
+            defer { isSearching = false }
+            do {
+                let found = try await social.search(handle: handle)
+                // 等待的時候又改了字，這個結果就不是現在要找的。
+                guard query == handle else { return }
+                result = found
+                if found == nil { problem = "No user found" }
+            } catch {
+                if query == handle { problem = "Unable to Load" }
+            }
         }
     }
 }

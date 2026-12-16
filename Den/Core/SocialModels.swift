@@ -1,7 +1,6 @@
-import CryptoKit
 import Foundation
 
-/// 社交功能的純邏輯：不碰網路，方便測試。資料怎麼存在 CloudKit 見 `SocialStore`。
+/// 社交功能的純邏輯：不碰網路，方便測試。流程見 `SocialStore`，資料怎麼存在 CloudKit 見 `CloudKitSocialDatabase`。
 
 // MARK: - ID 與名稱
 
@@ -72,11 +71,6 @@ enum HandleRules {
 // MARK: - 檔案 ID
 
 enum SocialID {
-    /// 公開檔案的 recordName，由 iCloud 帳號推導：換裝置或重裝都會得到同一個，不用查詢。
-    static func profileID(forUserRecordName userRecordName: String) -> String {
-        SHA256.hash(data: Data((userRecordName + ":profile").utf8)).map { String(format: "%02x", $0) }.joined()
-    }
-
     /// 朋友邊的 recordName。
     static func edgeName(from: String, to: String) -> String {
         "\(from)_\(to)"
@@ -106,11 +100,6 @@ enum SocialID {
 struct FriendEdge: Hashable, Sendable {
     let from: String
     let to: String
-
-    /// 公開資料庫誰都能建記錄，所以 `from` 要跟建立者的 iCloud 帳號對得上，否則是偽造的。
-    func isAuthentic(creatorUserRecordName: String) -> Bool {
-        SocialID.profileID(forUserRecordName: creatorUserRecordName) == from
-    }
 }
 
 struct FriendGraph: Equatable, Sendable {
@@ -202,6 +191,32 @@ struct FriendProfile: Identifiable, Hashable, Sendable {
         case .orderedDescending: false
         case .orderedSame: a.handle < b.handle
         }
+    }
+}
+
+/// 封鎖名單裡顯示用的名字，封鎖的當下記下來。
+struct BlockedPerson: Codable, Hashable, Identifiable, Sendable {
+    var id: String
+    var handle: String
+    var displayName: String
+}
+
+/// 公開檔案要改的欄位；nil 表示不動。
+struct ProfileChanges: Hashable, Sendable {
+    var handle: String?
+    var displayName: String?
+    var characterID: String?
+    var stats: PublicStats?
+    var status: FocusStatus?
+
+    func applied(to profile: FriendProfile) -> FriendProfile {
+        var copy = profile
+        if let handle { copy.handle = handle }
+        if let displayName { copy.displayName = displayName }
+        if let characterID { copy.characterID = characterID }
+        if let stats { copy.stats = stats }
+        if let status { copy.status = status }
+        return copy
     }
 }
 

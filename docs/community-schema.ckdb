@@ -9,7 +9,7 @@ DEFINE SCHEMA
         GRANT READ TO "_world"
     );
 
-    // 朋友系統（公開資料庫）。recordName 規則見 Den/Social/SocialStore.swift。
+    // 朋友系統（公開資料庫）。recordName 規則見 Den/Core/SocialModels.swift 與 Den/Social/SocialRecord.swift。
     RECORD TYPE Profile (
         "___recordID" REFERENCE QUERYABLE,
         handle STRING,
@@ -53,7 +53,7 @@ DEFINE SCHEMA
         GRANT CREATE TO "_icloud"
     );
 
-    // 讀書房間（公開資料庫）。拆法見 Den/Social/RoomModels.swift 開頭。
+    // 讀書房間（公開資料庫）。拆法見 Den/Core/RoomModels.swift 開頭。
     RECORD TYPE RoomConfig (
         "___recordID" REFERENCE QUERYABLE,
         roomID STRING QUERYABLE,

@@ -127,12 +127,12 @@ struct RootView: View {
         .task(id: socialInput) {
             guard social.phase == .ready, scenePhase == .active else { return }
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
-            await social.publishStats(
-                SocialSnapshot.stats(sessions: sessions, boundary: DayBoundary(hour: dayStartHour)),
+            // 上次沒傳成功的計時狀態，也在這裡補傳。
+            await social.publish(
+                controller.timer.active,
+                stats: SocialSnapshot.stats(sessions: sessions, boundary: DayBoundary(hour: dayStartHour)),
                 characterID: SocialSnapshot.characterID(libraries: libraries, selected: characterID)
             )
-            // 上次沒傳成功的狀態，這裡補傳。
-            await social.publishStatus(controller.timer.active)
         }
         .requestsReview($controller.pendingReview)
         .alert("Unable to Save", isPresented: Binding(get: { libraryError != nil }, set: { if !$0 { libraryError = nil } })) {
@@ -177,7 +177,7 @@ struct RootView: View {
             let latest = (try? FocusSession.all(in: modelContext)) ?? sessions
             let stats = SocialSnapshot.stats(sessions: latest, boundary: DayBoundary(hour: dayStartHour))
             let character = SocialSnapshot.characterID(libraries: libraries, selected: characterID)
-            Task { await social.publishStatus(active, stats: stats, characterID: character) }
+            Task { await social.publish(active, stats: stats, characterID: character) }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {

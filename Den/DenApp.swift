@@ -33,9 +33,11 @@ struct DenApp: App {
             CountdownNotifier.shared.becomeDelegate()
             SettingsSync.start()
         }
-        let social = SocialStore()
+        let database = CloudKitSocialDatabase(containerID: Self.cloudContainerID)
+        let memory = CloudSocialMemory()
+        let social = SocialStore(database: database, memory: memory)
         _social = State(initialValue: social)
-        let rooms = RoomStore(social: social)
+        let rooms = RoomStore(social: social, database: database, memory: memory)
         _rooms = State(initialValue: rooms)
         if !Self.isHostingTests { Self.resetLiveActivityToGlassOnce() }
         let (container, usesCloud) = Self.makeModelContainer()

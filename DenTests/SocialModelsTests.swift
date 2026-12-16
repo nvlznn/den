@@ -58,13 +58,6 @@ struct SocialModelsTests {
         #expect(graph == FriendGraph())
     }
 
-    @Test func forgedEdgeIsRejected() {
-        let real = SocialID.profileID(forUserRecordName: "_alice")
-        #expect(FriendEdge(from: real, to: "me").isAuthentic(creatorUserRecordName: "_alice"))
-        #expect(!FriendEdge(from: real, to: "me").isAuthentic(creatorUserRecordName: "_mallory"))
-        #expect(real.count == 64)
-    }
-
     @Test func friendLinkRoundTrip() {
         let id = SocialID.profileID(forUserRecordName: "_alice")
         #expect(SocialID.profileID(fromLink: SocialID.friendLink(profileID: id)) == id)

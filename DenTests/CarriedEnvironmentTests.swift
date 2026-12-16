@@ -61,15 +61,15 @@ struct CarriedEnvironmentTests {
     @Test func everyObjectReachesContentThatInheritsNothing() throws {
         let container = try ModelContainer(for: Schema([EggPurchase.self]),
                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
-        let social = SocialStore()
+        let person = FakePerson("me", on: FakeSocialCloud())
         let probe = Probe()
         try render(Presenter(probe: probe)
             .environment(FocusController(timer: FocusTimer(), presence: FakeTimerPresence(), otherDevices: FakeOtherDevices()))
             .environment(CloudSyncMonitor(usesCloud: false, containerID: ""))
             .environment(EggStore(gateway: FakePaymentGateway()))
             .environment(CommunityFocusStore())
-            .environment(social)
-            .environment(RoomStore(social: social))
+            .environment(person.social)
+            .environment(person.rooms)
             .environment(NetworkMonitor())
             .modelContainer(container))
         let carried = try #require(probe.carried)

@@ -71,7 +71,7 @@ struct LinkedPersonSheet: View {
     @Environment(\.dismiss) private var dismiss
     let profileID: String
     @State private var person: FriendProfile?
-    @State private var isLoaded = false
+    @State private var problem: LocalizedStringKey?
 
     var body: some View {
         NavigationStack {
@@ -84,8 +84,8 @@ struct LinkedPersonSheet: View {
                             FriendActionButton(person: person)
                         }
                     }
-                } else if isLoaded {
-                    Text("No user found")
+                } else if let problem {
+                    Text(problem)
                         .foregroundStyle(.secondary)
                 } else {
                     ProgressView()
@@ -100,8 +100,12 @@ struct LinkedPersonSheet: View {
                 }
             }
             .task {
-                person = await social.person(id: profileID)
-                isLoaded = true
+                do {
+                    person = try await social.person(id: profileID)
+                    if person == nil { problem = "No user found" }
+                } catch {
+                    problem = "Unable to Load"
+                }
             }
         }
         .presentationDetents([.medium])

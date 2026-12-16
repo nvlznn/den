@@ -12,7 +12,8 @@ struct RoomsView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            content
+            SocialListContent(firstLoad: roomStore.firstLoad, isEmpty: roomStore.rooms.isEmpty && roomStore.invites.isEmpty,
+                              load: load) { roomList }
                 .navigationTitle("Rooms")
                 .toolbar {
                     OfflineToolbarItem()
@@ -44,10 +45,13 @@ struct RoomsView: View {
                     JoinRoomSheet(link: link) { roomID in path.append(roomID) }
                 }
         }
-        .task {
-            await social.load()
-            await roomStore.load()
-        }
+        // 一知道自己是誰就抓房間，不用等朋友清單；剛建立檔案時也會再跑一次。
+        .task(id: social.me?.id) { await load() }
+    }
+
+    private func load() async {
+        if social.me == nil { await social.load() }
+        await roomStore.load()
     }
 
     /// 掃到的，或從連結打開的房間。要有社交檔案才顯示。
@@ -63,26 +67,6 @@ struct RoomsView: View {
         }
     }
 
-    @ViewBuilder
-    private var content: some View {
-        switch social.phase {
-        case .unknown, .loading:
-            ProgressView()
-        case .noAccount:
-            ContentUnavailableView("Sign In to iCloud", systemImage: "icloud.slash")
-        case .failed:
-            ContentUnavailableView {
-                Label("Unable to Load", systemImage: "wifi.exclamationmark")
-            } actions: {
-                Button("Try Again") { Task { await social.load() } }
-            }
-        case .needsProfile:
-            ProfileSetupView()
-        case .ready:
-            roomList
-        }
-    }
-
     private var roomList: some View {
         List {
             if !roomStore.invites.isEmpty {
@@ -94,10 +78,8 @@ struct RoomsView: View {
             }
             Section {
                 if roomStore.rooms.isEmpty {
-                    if roomStore.isLoaded {
-                        Text("No rooms yet")
-                            .foregroundStyle(.secondary)
-                    }
+                    Text("No rooms yet")
+                        .foregroundStyle(.secondary)
                 } else {
                     ForEach(roomStore.rooms) { room in
                         NavigationLink(value: room.id) {
@@ -277,7 +259,7 @@ private struct JoinRoomSheet: View {
     let link: RoomLink
     let onJoined: (String) -> Void
     @State private var summary: (name: String, memberCount: Int)?
-    @State private var isLoaded = false
+    @State private var problem: LocalizedStringKey?
     @State private var isJoining = false
     @State private var error: String?
 
@@ -300,8 +282,8 @@ private struct JoinRoomSheet: View {
                         }
                         .disabled(isJoining)
                     }
-                } else if isLoaded {
-                    Text("Room Not Found")
+                } else if let problem {
+                    Text(problem)
                         .foregroundStyle(.secondary)
                 } else {
                     ProgressView()
@@ -316,8 +298,12 @@ private struct JoinRoomSheet: View {
                 }
             }
             .task {
-                summary = await roomStore.preview(link)
-                isLoaded = true
+                do {
+                    summary = try await roomStore.preview(link)
+                    if summary == nil { problem = "Room Not Found" }
+                } catch {
+                    problem = "Unable to Load"
+                }
             }
             .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") { error = nil }

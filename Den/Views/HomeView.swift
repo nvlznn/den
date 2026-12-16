@@ -419,9 +419,11 @@ private struct TagPopoverList: View {
 }
 
 #Preview {
+    let database = CloudKitSocialDatabase(containerID: "")
+    let memory = CloudSocialMemory()
     HomeView()
         .environment(FocusController(timer: FocusTimer(defaults: UserDefaults(suiteName: "preview")!), presence: SystemTimerPresence(), otherDevices: OtherDeviceTimers()))
-        .environment(RoomStore(social: SocialStore()))
+        .environment(RoomStore(social: SocialStore(database: database, memory: memory), database: database, memory: memory))
         .environment(NetworkMonitor())
         .modelContainer(for: [FocusSession.self, FocusTag.self], inMemory: true)
 }
