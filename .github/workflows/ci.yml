@@ -16,57 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Mac（Designed for iPad）上，直接 .sheet / .fullScreenCover / .popover 出來的畫面拿不到環境物件，會閃退。要用 appSheet / appFullScreenCover / appPopover。
-      - name: Check sheets carry environment objects
-        run: |
-          # 註解先去掉再比對：整行的 // 與區塊註解的行，以及行尾的 // （前面是空白才算，字串裡的 https:// 不算）。
-          if grep -rnE '\.(sheet|fullScreenCover|popover|inspector)\(' Den --include='*.swift' \
-              | grep -v 'Den/Views/AppPresentation.swift' \
-              | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|/\*|\*)' \
-              | sed -E 's#(^|[[:space:]])//.*$#\1#' \
-              | grep -E '\.(sheet|fullScreenCover|popover|inspector)\('; then
-            echo "::error::Use appSheet / appFullScreenCover / appPopover; for .inspector( add an app wrapper first (see Den/Views/AppPresentation.swift)"
-            exit 1
-          fi
-          # DenApp 注入的環境物件、CarriedEnvironment 讀的、Inject 的，三邊的「名稱」要完全一樣。
-          injected=$(grep -oE '\.environment\([A-Za-z0-9_.]+\)' Den/DenApp.swift | sed -E 's/.*\((.*)\)/\1/' | sort)
-          declared=$(grep -E '^[[:space:]]*@Environment\([A-Za-z0-9_]+\.self\)' Den/Views/AppPresentation.swift | sed -E 's/.*private var ([A-Za-z0-9_]+):.*/\1/' | sort)
-          applied=$(grep -oE 'Inject\(object: [A-Za-z0-9_]+\)' Den/Views/AppPresentation.swift | sed -E 's/.*: (.*)\)/\1/' | sort)
-          if [ -z "$injected" ] || [ "$injected" != "$declared" ] || [ "$declared" != "$applied" ]; then
-            echo "::error::Environment object names differ. DenApp: [$(echo $injected)] CarriedEnvironment: [$(echo $declared)] Inject: [$(echo $applied)]"
-            exit 1
-          fi
-
       - name: Select newest Xcode
         run: |
           XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
-      # 挑最新版 iOS 上的 iPhone。買蛋的行為測試用假付款，在任何版本都能跑；真 StoreKit 的測試只在 iOS 27 以上跑（iOS 26.3–26.5 的 SKTestSession 壞了，FB22237318）。
-      - name: Pick an iPhone simulator
-        run: |
-          UDID=$(xcrun simctl list devices available -j \
-            | jq -r '[.devices | to_entries[] | select(.key | test("iOS"))
-                      | (.key | capture("iOS-(?<v>[0-9-]+)").v | split("-") | map(tonumber)) as $version
-                      | .value[] | select(.name | startswith("iPhone")) | {udid, $version}]
-                     | sort_by(.version) | last | .udid')
-          test -n "$UDID" && test "$UDID" != "null"
-          echo "SIMULATOR_UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl list devices available | grep "$UDID"
-
-      # 測試時 app 不開畫面、不連 iCloud（見 DenApp.isHostingTests），所以不用簽名。
-      - name: Run tests
-        run: |
-          set -o pipefail
-          xcodebuild test \
-            -project Den.xcodeproj \
-            -scheme Den \
-            -destination "id=$SIMULATOR_UDID" \
-            -resultBundlePath TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            | tee xcodebuild.log | grep -E '(error|warning: unhandled|✘|✔︎? Suite|Test run|\*\* TEST)' || true
-          grep -q '\*\* TEST SUCCEEDED \*\*' xcodebuild.log
+      - name: Check
+        run: scripts/check
 
       - name: Upload results
         if: failure()
@@ -74,6 +31,6 @@ jobs:
         with:
           name: test-results
           path: |
-            TestResults.xcresult
-            xcodebuild.log
+            build/TestResults.xcresult
+            build/xcodebuild.log
           if-no-files-found: ignore

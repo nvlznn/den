@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# 交付前的全部檢查：環境物件、分層、iPhone 測試。本機與 CI 跑的是同一套。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+fail() {
+  echo "error: $1" >&2
+  exit 1
+}
+
+# Mac（Designed for iPad）上，直接 .sheet / .fullScreenCover / .popover 出來的畫面拿不到環境物件，會閃退。
+check_presentations() {
+  # 註解先去掉再比對：整行的 // 與區塊註解的行，以及行尾的 // （前面是空白才算，字串裡的 https:// 不算）。
+  if grep -rnE '\.(sheet|fullScreenCover|popover|inspector)\(' Den --include='*.swift' \
+      | grep -v 'Den/Views/AppPresentation.swift' \
+      | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|/\*|\*)' \
+      | sed -E 's#(^|[[:space:]])//.*$#\1#' \
+      | grep -E '\.(sheet|fullScreenCover|popover|inspector)\('; then
+    fail "Use appSheet / appFullScreenCover / appPopover; for .inspector( add an app wrapper first (see Den/Views/AppPresentation.swift)"
+  fi
+}
+
+# DenApp 注入的環境物件、CarriedEnvironment 讀的、Inject 的，三邊的「名稱」要完全一樣。
+check_environment_objects() {
+  local injected declared applied
+  injected=$(grep -oE '\.environment\([A-Za-z0-9_.]+\)' Den/DenApp.swift | sed -E 's/.*\((.*)\)/\1/' | sort)
+  declared=$(grep -E '^[[:space:]]*@Environment\([A-Za-z0-9_]+\.self\)' Den/Views/AppPresentation.swift | sed -E 's/.*private var ([A-Za-z0-9_]+):.*/\1/' | sort)
+  applied=$(grep -oE 'Inject\(object: [A-Za-z0-9_]+\)' Den/Views/AppPresentation.swift | sed -E 's/.*: (.*)\)/\1/' | sort)
+  if [ -z "$injected" ] || [ "$injected" != "$declared" ] || [ "$declared" != "$applied" ]; then
+    fail "Environment object names differ. DenApp: [$(echo $injected)] CarriedEnvironment: [$(echo $declared)] Inject: [$(echo $applied)]"
+  fi
+}
+
+# 現有違規要和清單完全相同：多了是新違規，少了就把清單那行刪掉。清單只能變短。
+check_layers() {
+  local pattern='^(@[A-Za-z_]+ )*import (struct |class |enum |protocol |func )?'
+  local found known
+  found=$({
+    grep -rnE "$pattern" Den/Core --include='*.swift' | grep -vE 'import (Foundation|Observation)$' || true
+    grep -rnE "${pattern}(CloudKit|CoreData|StoreKit)" Den/Views --include='*.swift' || true
+  } | sed -E 's/^([^:]+):[0-9]+:.*import (.*)$/\1 \2/' | sort)
+  known=$(sort <<'LIST'
+Den/Core/CountdownNotifier.swift UserNotifications
+Den/Core/DenAlarm.swift AlarmKit
+Den/Core/DenAlarm.swift AppIntents
+Den/Core/DenAlarm.swift SwiftUI
+Den/Core/NetworkMonitor.swift Network
+Den/Core/NetworkMonitor.swift SwiftUI
+Den/Core/ScreenshotDemo.swift SwiftData
+Den/Views/RootView.swift CoreData
+Den/Views/RootView.swift StoreKit
+LIST
+)
+  if [ "$found" != "$known" ]; then
+    diff <(echo "$known") <(echo "$found") >&2 || true
+    fail "Layer violations changed (> new, < fixed: delete it from the list)"
+  fi
+}
+
+# 最新版 iOS 上的 iPhone。真 StoreKit 的測試只在 iOS 27 以上跑（iOS 26.3–26.5 的 SKTestSession 壞了，FB22237318）。
+newest_iphone() {
+  xcrun simctl list devices available -j \
+    | jq -er '[.devices | to_entries[] | select(.key | test("iOS"))
+               | (.key | capture("iOS-(?<v>[0-9-]+)").v | split("-") | map(tonumber)) as $version
+               | .value[] | select(.name | startswith("iPhone")) | {udid, $version}]
+              | (map(.version) | max) as $newest
+              | first(.[] | select(.version == $newest)) | .udid'
+}
+
+# 測試時 app 不開畫面、不連 iCloud（見 DenApp.isHostingTests），所以不用簽名。
+run_tests() {
+  local simulator status=0
+  simulator=$(newest_iphone) || fail "No iPhone simulator available"
+  mkdir -p build
+  rm -rf build/TestResults.xcresult
+  xcodebuild test -project Den.xcodeproj -scheme Den \
+    -destination "id=$simulator" \
+    -resultBundlePath build/TestResults.xcresult \
+    CODE_SIGNING_ALLOWED=NO > build/xcodebuild.log 2>&1 || status=$?
+  xcrun simctl shutdown "$simulator" 2>/dev/null || true
+  grep -E '(error:|✘|Test run|\*\* TEST)' build/xcodebuild.log || true
+  [ "$status" -eq 0 ] || fail "Tests failed, see build/xcodebuild.log"
+}
+
+check_presentations
+check_environment_objects
+check_layers
+run_tests
+echo "All checks passed"

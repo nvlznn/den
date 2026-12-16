@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# 在這台 Mac 上跑 Mac（Designed for iPad）測試，把結果標在 GitHub 的 commit 上。
+# GitHub 的機器不在開發描述檔的裝置名單裡，開不了這個版本，所以只能在自己的 Mac 跑。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "error: commit first, the result is recorded on HEAD" >&2
+  exit 1
+fi
+
+commit=$(git rev-parse HEAD)
+mkdir -p build
+state=success
+xcodebuild test -project Den.xcodeproj -scheme Den \
+  -destination 'platform=macOS,arch=arm64,variant=Designed for iPad' \
+  -derivedDataPath build/mac > build/xcodebuild-mac.log 2>&1 || state=failure
+grep -E '(error:|✘|Test run|\*\* TEST)' build/xcodebuild-mac.log || true
+
+gh api "repos/{owner}/{repo}/statuses/$commit" \
+  -f state="$state" -f context="Mac tests" -f description="Run on a local Mac" --silent
+echo "Mac tests: $state (${commit:0:7})"
+[ "$state" = success ]
