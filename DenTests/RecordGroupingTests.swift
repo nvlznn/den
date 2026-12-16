@@ -77,7 +77,10 @@ struct FocusDurationTests {
     @Test func choicesStartWithInfinityThenFiveMinuteSteps() {
         let choices = TimerMode.focusMinuteChoices
         #expect(choices.first == TimerMode.unlimitedMinutes)
-        #expect(Array(choices.dropFirst().prefix(3)) == [5, 10, 15])
+        // 開發版在 ∞ 後面多一個 30 秒（debugThirtySeconds），正式版沒有。
+        let minutes = choices.filter { $0 > 0 }
+        #expect(Array(minutes.prefix(3)) == [5, 10, 15])
+        #expect(choices.filter { $0 < 0 }.allSatisfy { $0 == TimerMode.debugThirtySeconds })
         #expect(choices.last == 180)
         #expect(choices.contains(25))
     }

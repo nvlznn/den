@@ -22,10 +22,14 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
+      # 挑最新版 iOS 上的 iPhone。iOS 26.3–26.5 模擬器用 xcodebuild 跑時 StoreKit 測試壞掉（FB22237318），買蛋測試會失敗。
       - name: Pick an iPhone simulator
         run: |
           UDID=$(xcrun simctl list devices available -j \
-            | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+            | jq -r '[.devices | to_entries[] | select(.key | test("iOS"))
+                      | (.key | capture("iOS-(?<v>[0-9-]+)").v | split("-") | map(tonumber)) as $version
+                      | .value[] | select(.name | startswith("iPhone")) | {udid, $version}]
+                     | sort_by(.version) | last | .udid')
           test -n "$UDID" && test "$UDID" != "null"
           echo "SIMULATOR_UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl list devices available | grep "$UDID"

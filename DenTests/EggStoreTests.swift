@@ -5,7 +5,8 @@ import SwiftData
 import Testing
 @testable import Den
 
-@Suite(.serialized)
+// 購買卡住時（例如找不到畫面掛確認視窗）一分鐘就失敗，不要讓 CI 一直等。
+@Suite(.serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct EggStoreTests {
     private class BundleMarker {}
@@ -19,12 +20,14 @@ struct EggStoreTests {
         return session
     }
 
-    private func fixture() throws -> (ModelContainer, CharacterLibrary) {
+    /// 一開始擁有兩隻：白蛋是免費的第一顆，黑蛋用 5 個朋友換（只有第一顆免費）。
+    private func fixture(ids: [String] = PetSprites.characters.map(\.id)) throws -> (ModelContainer, CharacterLibrary) {
         let schema = Schema([CharacterLibrary.self, EggPurchase.self])
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
-        var collection = CharacterCollection(shuffledIDs: PetSprites.characters.map(\.id))
-        _ = collection.claimFreeEgg(color: .white)
-        _ = collection.claimFreeEgg(color: .black)
+        var collection = CharacterCollection(shuffledIDs: ids)
+        let free = collection.claimFreeEgg(color: .white)
+        let earned = collection.claimFriendEgg(color: .black, friendCount: CharacterCollection.friendsPerEgg)
+        #expect(free != nil && earned != nil)
         let library = CharacterLibrary(collection: collection)
         container.mainContext.insert(library)
         try container.mainContext.save()
@@ -34,7 +37,9 @@ struct EggStoreTests {
     @Test func oneConsumableCanBeBoughtFourTimesAndStopsAtCapacity() async throws {
         let session = try session()
         defer { session.clearTransactions() }
-        let (container, library) = try fixture()
+        // 白、黑各三隻的小圖鑑：起始兩隻，再買四顆就滿。
+        let ids = Array(EggColor.white.characterIDs.prefix(3)) + Array(EggColor.black.characterIDs.prefix(3))
+        let (container, library) = try fixture(ids: ids)
         let context = container.mainContext
         let store = EggStore()
         await store.load(context: context)
@@ -42,7 +47,13 @@ struct EggStoreTests {
         #expect(store.product?.id == "dev.noky.den.egg")
         #expect(store.product?.type == .consumable)
         for color in [EggColor.white, .black, .white, .black] {
-            let id = try #require(await store.purchase(color: color, library: library, context: context))
+            // SKTestSession 連續買消耗型商品時，偶爾把上一筆交易再回傳一次（沒有新付款）。
+            // App 會把這次的紀錄標成取消、不預留；這裡重買一次，最多三次。
+            var bought: String?
+            for _ in 0..<3 where bought == nil {
+                bought = await store.purchase(color: color, library: library, context: context)
+            }
+            let id = try #require(bought)
             #expect(color.characterIDs.contains(id))
         }
         #expect(library.collection.isFull)
@@ -52,9 +63,11 @@ struct EggStoreTests {
         #expect(fifth == nil)
         #expect(session.allTransactions().count == 4)
         let receipts = try context.fetch(FetchDescriptor<EggPurchase>())
-        #expect(receipts.count == 4)
-        #expect(Set(receipts.map(\.transactionID)).count == 4)
-        #expect(receipts.allSatisfy { $0.isDelivered })
+        let delivered = receipts.filter(\.isDelivered)
+        #expect(delivered.count == 4)
+        #expect(Set(delivered.map(\.transactionID)).count == 4)
+        // 重買留下的取消紀錄不會卡住任何角色。
+        #expect(EggPurchase.reservedIDs(in: receipts).isEmpty)
     }
 
     @Test func cancellationDoesNotGrantOrReserveAnEgg() async throws {
@@ -85,6 +98,11 @@ struct EggStoreTests {
         let transaction = try await session.buyProduct(identifier: EggStore.productID, options: [.appAccountToken(intent.id)])
         let store = EggStore()
         await store.load(context: context)
+        // 剛建的交易要一下子才會出現在「未完成」清單裡（測試一起跑、機器忙的時候更慢）。
+        for _ in 0..<40 where !intent.isDelivered {
+            await store.retryUnfinished(context: context)
+            try await Task.sleep(for: .milliseconds(50))
+        }
         #expect(intent.isDelivered)
         #expect(library.collection.purchasedIDs == [id])
         #expect(store.deliver(transaction, context: context))

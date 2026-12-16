@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import StoreKit
 import SwiftData
+import UIKit
 
 @MainActor
 @Observable
@@ -65,6 +66,13 @@ final class EggStore {
         }
     }
 
+    /// 前景的畫面（先找使用中的，再找暫時被蓋住的）。都不在前景就交給系統決定，不要掛在看不見的視窗上。
+    private static var activeScene: UIScene? {
+        let scenes = UIApplication.shared.connectedScenes
+        return scenes.first { $0.activationState == .foregroundActive }
+            ?? scenes.first { $0.activationState == .foregroundInactive }
+    }
+
     func purchase(color: EggColor, library: CharacterLibrary, context: ModelContext) async -> String? {
         self.context = context
         guard !isBusy, let product, !library.collection.canClaimFreeEgg else { return nil }
@@ -86,7 +94,14 @@ final class EggStore {
             return nil
         }
         do {
-            switch try await product.purchase(options: [.appAccountToken(intent.id)]) {
+            let options: Set<Product.PurchaseOption> = [.appAccountToken(intent.id)]
+            // 明確指定確認視窗要掛在哪個畫面；沒指定時系統要自己猜，猜不到（例如測試）就會一直等。
+            let result = if let scene = Self.activeScene {
+                try await product.purchase(confirmIn: scene, options: options)
+            } else {
+                try await product.purchase(options: options)
+            }
+            switch result {
             case .success(let result):
                 guard case .verified(let transaction) = result else {
                     message = String(localized: "Purchase verification failed.")
@@ -94,7 +109,14 @@ final class EggStore {
                 }
                 guard deliver(transaction, context: context) else { return nil }
                 await transaction.finish()
-                return intent.isDelivered ? intent.characterID : nil
+                if intent.isDelivered { return intent.characterID }
+                // 回傳的是別筆（例如上一次）的交易：這次沒有新的付款，不要讓這顆蛋一直被預留。
+                if transaction.appAccountToken != intent.id, intent.state == "requested" {
+                    intent.state = "cancelled"
+                    try? context.save()
+                    message = String(localized: "Purchase failed.")
+                }
+                return nil
             case .pending:
                 if intent.isDelivered { return intent.characterID }
                 intent.state = "pending"
