@@ -1,10 +1,23 @@
 import Foundation
+import UIKit
 import Testing
 @testable import Den
 
 @MainActor
 struct OtherDeviceTimersTests {
     private let now = Date(timeIntervalSince1970: 1_000_000)
+
+    @Test func macReportsMacInsteadOfIPad() {
+        // Mac 上跑的 iPad 版 app，系統回報的型號是 iPad。
+        #expect(OtherDeviceTimers.deviceModel(uiModel: "iPad", isiOSAppOnMac: true) == "Mac")
+        #expect(OtherDeviceTimers.deviceModel(uiModel: "iPad", isiOSAppOnMac: false) == "iPad")
+        #expect(OtherDeviceTimers.deviceModel(uiModel: "iPhone", isiOSAppOnMac: false) == "iPhone")
+    }
+
+    @Test func thisDeviceIsNeverCalledIPadOnAMac() {
+        let timers = OtherDeviceTimers(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        #expect(timers.model == (ProcessInfo.processInfo.isiOSAppOnMac ? "Mac" : UIDevice.current.model))
+    }
 
     @Test func ignoresThisDeviceAndStaleEntries() {
         let entries: [String: OtherDeviceTimers.Entry] = [

@@ -34,7 +34,7 @@ final class OtherDeviceTimers {
             deviceID = UUID().uuidString
             defaults.set(deviceID, forKey: Self.deviceIDKey)
         }
-        model = UIDevice.current.model
+        model = Self.deviceModel(uiModel: UIDevice.current.model, isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac)
         _ = NotificationCenter.default.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
             object: cloud,
@@ -78,6 +78,11 @@ final class OtherDeviceTimers {
             .filter { $0.key != deviceID && now.timeIntervalSince($0.value.startedAt) < maxAge }
             .map(\.value)
             .max { $0.startedAt < $1.startedAt }
+    }
+
+    /// 顯示給別台看的裝置名稱。Mac 上跑的是 iPad 版 app，`UIDevice.model` 會說「iPad」，要改成「Mac」。
+    nonisolated static func deviceModel(uiModel: String, isiOSAppOnMac: Bool) -> String {
+        isiOSAppOnMac ? "Mac" : uiModel
     }
 
     /// 「Running on iPad」；同一種裝置時說「another iPhone」。
