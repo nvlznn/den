@@ -23,6 +23,7 @@ struct FocusActivityAttributes: ActivityAttributes {
         /// 暫停時要顯示的固定文字（例如 `12:34`、`+0:45`）。暫停時不靠任何計時元件，直接顯示它，數字才一定不動。
         var pausedText: String?
         var appearance: String? = nil
+        /// 只代表「沒選 Classic」。真正套用 Glass 還要 iOS 26 且沒開「降低透明度」（見 widget）。
         var usesGlass: Bool { appearance != LiveActivityAppearance.classic }
         var displayCharacterID: String? = nil
         /// 專注中換標籤後的名字；沒有就用 `FocusActivityAttributes.tagName`。

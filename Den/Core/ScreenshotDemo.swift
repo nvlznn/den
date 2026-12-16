@@ -17,7 +17,7 @@ enum ScreenshotDemo {
         for moment in [FocusController.ReviewMoment.welcome, .hatch, .levelUp] { defaults.set(true, forKey: moment.rawValue) }
         defaults.set(TimerMode.unlimitedMinutes, forKey: "focusMinutes")
         defaults.set("raymii", forKey: "characterID")
-        defaults.set("glass", forKey: "liveActivityAppearance")
+        defaults.set(LiveActivityAppearance.glass, forKey: LiveActivityAppearance.key)
     }
 
     static let tags = ["Study", "Reading", "Deep Work", "Writing", "Languages", "Creative"]
