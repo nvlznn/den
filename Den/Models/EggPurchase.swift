@@ -22,12 +22,12 @@ final class EggPurchase {
     /// 過期後才到的款項仍會交付，角色被佔走就換一隻（見 EggStore.deliver）。
     static let reservationLifetime: TimeInterval = 7 * 86_400
 
-    func reservesCharacter(at now: Date = .now) -> Bool {
+    func reservesCharacter(at now: Date) -> Bool {
         !revoked && (state == "requested" || state == "pending") && now.timeIntervalSince(createdAt) < Self.reservationLifetime
     }
     var isDelivered: Bool { state == "delivered" && !revoked }
 
-    static func reservedIDs(in purchases: [EggPurchase], at now: Date = .now) -> Set<String> {
+    static func reservedIDs(in purchases: [EggPurchase], at now: Date) -> Set<String> {
         Set(purchases.filter { $0.reservesCharacter(at: now) }.map(\.characterID))
     }
 }

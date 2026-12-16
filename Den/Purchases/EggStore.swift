@@ -74,7 +74,7 @@ final class EggStore {
         let intent: EggPurchase
         do {
             let purchases = try context.fetch(FetchDescriptor<EggPurchase>())
-            let reserved = EggPurchase.reservedIDs(in: purchases)
+            let reserved = EggPurchase.reservedIDs(in: purchases, at: .now)
             let collection = library.collection
             guard let id = collection.order.first(where: {
                 color.characterIDs.contains($0) && !collection.ownedIDs.contains($0) && !reserved.contains($0)
@@ -180,10 +180,11 @@ final class EggStore {
     private func freeCharacterID(for intent: EggPurchase, among purchases: [EggPurchase], in library: CharacterLibrary) -> String? {
         let others = purchases.filter { $0.id != intent.id }
         let collection = library.collection
-        let claimedByOthers = EggPurchase.reservedIDs(in: others).union(others.filter(\.isDelivered).map(\.characterID))
-        // 圖鑑可能比收據先從別台同步過來：預留的那隻若只出現在 purchasedIDs，就是這筆款項自己的。
-        if !collection.ownedWithoutPurchaseIDs.union(claimedByOthers).contains(intent.characterID) { return intent.characterID }
-        // 換一隻時沒有這個例外：purchasedIDs 裡的可能屬於別筆還沒同步到的收據。
+        let claimedByOthers = EggPurchase.reservedIDs(in: others, at: .now).union(others.filter(\.isDelivered).map(\.characterID))
+        // 圖鑑可能比收據先從別台同步過來：還在預留中的那隻若只出現在 purchasedIDs，就是這筆款項自己的。
+        // 其他情況，purchasedIDs 裡的可能屬於別筆還沒同步到的收據，不能用。
+        let ownedByOthers = intent.reservesCharacter(at: .now) ? collection.ownedWithoutPurchaseIDs : Set(collection.ownedIDs)
+        if !ownedByOthers.union(claimedByOthers).contains(intent.characterID) { return intent.characterID }
         let free = collection.order.filter { !collection.ownedIDs.contains($0) && !claimedByOthers.contains($0) }
         let sameColor = EggColor(rawValue: intent.colorRaw)?.characterIDs ?? []
         return free.first { sameColor.contains($0) } ?? free.first

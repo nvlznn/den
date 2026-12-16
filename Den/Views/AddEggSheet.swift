@@ -13,7 +13,7 @@ struct AddEggSheet: View {
     @State private var saveError = false
 
     private var collection: CharacterCollection { library.collection }
-    private var reservedIDs: Set<String> { EggPurchase.reservedIDs(in: purchases) }
+    private var reservedIDs: Set<String> { EggPurchase.reservedIDs(in: purchases, at: .now) }
     private func hasRoom(for color: EggColor) -> Bool {
         collection.order.contains { color.characterIDs.contains($0) && !collection.ownedIDs.contains($0) && !reservedIDs.contains($0) }
     }

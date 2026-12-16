@@ -52,7 +52,7 @@ struct EggStoreTests {
         let delivered = receipts.filter(\.isDelivered)
         #expect(delivered.count == 4)
         #expect(Set(delivered.map(\.transactionID)).count == 4)
-        #expect(EggPurchase.reservedIDs(in: receipts).isEmpty)
+        #expect(EggPurchase.reservedIDs(in: receipts, at: .now).isEmpty)
     }
 
     @Test func cancellationDoesNotGrantOrReserveAnEgg() async throws {
@@ -65,7 +65,7 @@ struct EggStoreTests {
         #expect(result == nil)
         #expect(library.collection.ownedIDs.count == 2)
         let receipts = try context.fetch(FetchDescriptor<EggPurchase>())
-        #expect(EggPurchase.reservedIDs(in: receipts).isEmpty)
+        #expect(EggPurchase.reservedIDs(in: receipts, at: .now).isEmpty)
         #expect(receipts.allSatisfy { !$0.isDelivered })
     }
 
@@ -80,7 +80,7 @@ struct EggStoreTests {
         #expect(store.message != nil)
         #expect(library.collection.ownedIDs.count == 2)
         let receipts = try context.fetch(FetchDescriptor<EggPurchase>())
-        #expect(EggPurchase.reservedIDs(in: receipts).isEmpty)
+        #expect(EggPurchase.reservedIDs(in: receipts, at: .now).isEmpty)
         #expect(receipts.allSatisfy { !$0.isDelivered })
     }
 
@@ -98,7 +98,7 @@ struct EggStoreTests {
         let receipts = try context.fetch(FetchDescriptor<EggPurchase>())
         #expect(receipts.count == 2)
         #expect(receipts.filter(\.isDelivered).count == 1)
-        #expect(EggPurchase.reservedIDs(in: receipts).isEmpty)
+        #expect(EggPurchase.reservedIDs(in: receipts, at: .now).isEmpty)
     }
 
     @Test func unfinishedPaymentRecoversAndDuplicateDeliveryGrantsOnce() async throws {
@@ -136,7 +136,7 @@ struct EggStoreTests {
         #expect(library.collection.ownedIDs.count == 2)
         let intent = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
         #expect(intent.state == "pending")
-        #expect(intent.reservesCharacter())
+        #expect(intent.reservesCharacter(at: .now))
         gateway.approvePending()
         await store.retryUnfinished(context: context)
         #expect(intent.isDelivered)
@@ -226,7 +226,7 @@ struct EggStoreTests {
         #expect(store.message == String(localized: "Purchase verification failed."))
         let intent = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
         #expect(intent.state == "cancelled")
-        #expect(!intent.reservesCharacter())
+        #expect(!intent.reservesCharacter(at: .now))
         #expect(library.collection.ownedIDs.count == 2)
     }
 
@@ -241,7 +241,7 @@ struct EggStoreTests {
         #expect(store.message == String(localized: "Purchase failed."))
         let intent = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
         #expect(intent.state == "requested")
-        #expect(intent.reservesCharacter())
+        #expect(intent.reservesCharacter(at: .now))
         // 不知道有沒有扣款：款項之後到了，依 token 補交付。
         gateway.buy(token: intent.id)
         await store.retryUnfinished(context: context)
@@ -363,7 +363,7 @@ struct EggStoreTests {
         #expect(store.message == String(localized: "Purchase failed."))
         let receipts = try context.fetch(FetchDescriptor<EggPurchase>())
         #expect(receipts.count == 1)
-        #expect(EggPurchase.reservedIDs(in: receipts).isEmpty)
+        #expect(EggPurchase.reservedIDs(in: receipts, at: .now).isEmpty)
         #expect(gateway.records.isEmpty)
     }
 
@@ -523,5 +523,25 @@ struct EggStoreTests {
         #expect(intent.isDelivered)
         #expect(library.collection.purchasedIDs == [second, intent.characterID])
         #expect(library.collection.purchasedIDs.count == 2)
+    }
+
+    /// 預留過期後，別台買走同一隻、收據還沒同步到：晚到的款項要換一隻。
+    @Test func expiredPurchaseDoesNotClaimAGrantWhoseReceiptHasNotSynced() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let id = try #require(library.collection.characterID(for: library.collection.nextPaidEgg(of: .white)!))
+        let late = EggPurchase(color: .white, characterID: id)
+        late.createdAt = .now.addingTimeInterval(-EggPurchase.reservationLifetime)
+        context.insert(late)
+        var collection = library.collection
+        collection.purchasedIDs.insert(id)
+        library.collection = collection
+        try context.save()
+        gateway.buy(token: late.id)
+        _ = await loadedStore(gateway, context: context)
+        #expect(late.isDelivered)
+        #expect(late.characterID != id)
+        #expect(library.collection.purchasedIDs == [id, late.characterID])
     }
 }
