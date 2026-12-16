@@ -12,6 +12,7 @@ final class FocusController {
     /// 其他裝置的計時狀態；這台的狀態一變就寫上去。
     let otherDevices: any OtherDevices
     @ObservationIgnored private let presence: any TimerPresence
+    @ObservationIgnored private let defaults: UserDefaults
 
     var happySince: Date?
     /// 專注結束後要顯示的慶祝畫面。
@@ -25,15 +26,15 @@ final class FocusController {
         /// 孵化以外的第一次升級（例如 Lv 1 → Lv 2）之後。
         case levelUp = "reviewRequestedAfterLevelUp"
 
-        var wasAsked: Bool { UserDefaults.standard.bool(forKey: rawValue) }
-        func markAsked() { UserDefaults.standard.set(true, forKey: rawValue) }
+        func wasAsked(defaults: UserDefaults) -> Bool { defaults.bool(forKey: rawValue) }
+        func markAsked(defaults: UserDefaults = .standard) { defaults.set(true, forKey: rawValue) }
     }
 
     /// 等著問評分的時機；RootView 等畫面收完才真的問。
     var pendingReview: ReviewMoment?
 
     func askForReview(after moment: ReviewMoment) {
-        guard !moment.wasAsked else { return }
+        guard !moment.wasAsked(defaults: defaults) else { return }
         pendingReview = moment
     }
 
@@ -48,10 +49,11 @@ final class FocusController {
     @ObservationIgnored private let now: @MainActor () -> Date
 
     init(timer: FocusTimer, presence: any TimerPresence, otherDevices: any OtherDevices,
-         now: @escaping @MainActor () -> Date = { .now }) {
+         defaults: UserDefaults = .standard, now: @escaping @MainActor () -> Date = { .now }) {
         self.timer = timer
         self.presence = presence
         self.otherDevices = otherDevices
+        self.defaults = defaults
         self.now = now
     }
 
@@ -75,6 +77,12 @@ final class FocusController {
         if let active = timer.active {
             presence.update(active, tagName: tag?.name)
         }
+    }
+
+    /// Live Activity 的外觀設定改了，正在顯示的那個跟著換。
+    func appearanceChanged() {
+        guard let active = timer.active else { return }
+        presence.update(active, tagName: nil)
     }
 
     /// 暫停或繼續。暫停時取消倒數的提醒（時間凍結了），繼續時依剩餘時間重新排。

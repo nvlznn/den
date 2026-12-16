@@ -27,7 +27,7 @@ struct FocusControllerTests {
         now = clock
         controller = FocusController(timer: FocusTimer(defaults: defaults), presence: presence,
                                      otherDevices: otherDevices,
-                                     now: { clock })
+                                     defaults: defaults, now: { clock })
         var collection = CharacterCollection(shuffledIDs: PetSprites.characters.map(\.id))
         let claimed = collection.claimFreeEgg(color: .white)
         characterID = try #require(claimed)
@@ -36,9 +36,6 @@ struct FocusControllerTests {
         container.mainContext.insert(library)
         container.mainContext.insert(tag)
         try container.mainContext.save()
-        for moment in [FocusController.ReviewMoment.welcome, .hatch, .levelUp] {
-            UserDefaults.standard.removeObject(forKey: moment.rawValue)
-        }
     }
 
     private func sessions() throws -> [FocusSession] {
@@ -95,6 +92,15 @@ struct FocusControllerTests {
         #expect(presence.shown == nil)
         #expect(presence.alerts == nil)
         #expect(otherDevices.published == nil)
+    }
+
+    @Test func changingTheAppearanceRefreshesOnlyARunningTimer() {
+        controller.appearanceChanged()
+        #expect(presence.updates == 0)
+        controller.start(focusMinutes: 25, tag: tag, character: PetSprites.character(id: characterID))
+        controller.appearanceChanged()
+        #expect(presence.updates == 1)
+        #expect(presence.tagName == "Study")
     }
 
     @Test func revokedAlarmPermissionReschedulesTheAlert() {
@@ -196,10 +202,10 @@ struct FocusControllerTests {
     }
 
     @Test func reviewIsAskedOnlyOncePerMoment() {
-        FocusController.ReviewMoment.welcome.markAsked()
+        FocusController.ReviewMoment.welcome.markAsked(defaults: defaults)
         controller.askForReview(after: .welcome)
         #expect(controller.pendingReview == nil)
-        UserDefaults.standard.removeObject(forKey: FocusController.ReviewMoment.welcome.rawValue)
+        defaults.removeObject(forKey: FocusController.ReviewMoment.welcome.rawValue)
         controller.askForReview(after: .welcome)
         #expect(controller.pendingReview == .welcome)
     }

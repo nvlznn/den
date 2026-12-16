@@ -8,6 +8,7 @@ final class FakeTimerPresence: TimerPresence {
     private(set) var tagName: String?
     private(set) var alerts: ActiveSession?
     private(set) var alertSyncs = 0
+    private(set) var updates = 0
     var isAlarmRevoked = false
 
     func show(_ session: ActiveSession, tagName: String?, displayCharacterID: String?) {
@@ -18,6 +19,7 @@ final class FakeTimerPresence: TimerPresence {
     func update(_ session: ActiveSession, tagName: String?) {
         shown = session
         self.tagName = tagName ?? self.tagName
+        updates += 1
     }
 
     func hide() { shown = nil }

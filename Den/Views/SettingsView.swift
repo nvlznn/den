@@ -101,9 +101,7 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .onAppear { displayedSeconds = community.totalSeconds }
             .onChange(of: dayStartHour) { _, hour in SettingsSync.push(.dayStartHour, hour) }
-            .onChange(of: appearance) { _, _ in
-                if let session = controller.timer.active { LiveActivityController.update(for: session) }
-            }
+            .onChange(of: appearance) { _, _ in controller.appearanceChanged() }
             .alert("Alarms Are Off", isPresented: $showsAlarmDenied) {
                 Button("Settings") { openSystemSettings() }
                 Button("Cancel", role: .cancel) {}
