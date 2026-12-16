@@ -76,8 +76,7 @@ struct RecordsView: View {
         if editing == session {
             editing = nil
         }
-        modelContext.delete(session)
-        try? modelContext.save()
+        RecordEditing.delete(session, context: modelContext)
     }
 
     private var periodNavigator: some View {

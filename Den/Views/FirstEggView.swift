@@ -73,17 +73,12 @@ struct FirstEggView: View {
     }
 
     private func choose() {
-        let previous = library.collection
-        var collection = previous
-        guard let id = collection.claimFreeEgg(color: color) else { return }
-        library.collection = collection
         do {
-            try modelContext.save()
+            guard let id = try library.claimEgg(color: color, friendCount: 0, context: modelContext) else { return }
             selectedCharacterID = id
             if syncsChoice { SettingsSync.push(.characterID, id) }
             guidePending = true
         } catch {
-            library.collection = previous
             saveError = true
         }
     }

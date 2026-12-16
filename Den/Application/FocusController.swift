@@ -10,7 +10,8 @@ import SwiftData
 final class FocusController {
     let timer: FocusTimer
     /// 其他裝置的計時狀態；這台的狀態一變就寫上去。
-    let otherDevices: OtherDeviceTimers
+    let otherDevices: any OtherDevices
+    @ObservationIgnored private let presence: any TimerPresence
 
     var happySince: Date?
     /// 專注結束後要顯示的慶祝畫面。
@@ -46,8 +47,10 @@ final class FocusController {
     /// 現在的時間。正式版用系統時鐘；測試傳固定的時間，結果才不會隨機器快慢變動。
     @ObservationIgnored private let now: @MainActor () -> Date
 
-    init(timer: FocusTimer, otherDevices: OtherDeviceTimers = OtherDeviceTimers(), now: @escaping @MainActor () -> Date = { .now }) {
+    init(timer: FocusTimer, presence: any TimerPresence, otherDevices: any OtherDevices,
+         now: @escaping @MainActor () -> Date = { .now }) {
         self.timer = timer
+        self.presence = presence
         self.otherDevices = otherDevices
         self.now = now
     }
@@ -61,8 +64,8 @@ final class FocusController {
         otherDevices.publish(timer.active)
 
         guard let active = timer.active else { return }
-        LiveActivityController.start(for: active, tagName: tag?.name, displayCharacterID: displayCharacterID)
-        CountdownAlerts.sync(active)
+        presence.show(active, tagName: tag?.name, displayCharacterID: displayCharacterID)
+        presence.syncAlerts(active)
     }
 
     /// 專注中換標籤，紀錄會歸在最後選的標籤。
@@ -70,7 +73,7 @@ final class FocusController {
         guard timer.active != nil else { return }
         timer.setTag(tag?.id)
         if let active = timer.active {
-            LiveActivityController.update(for: active, tagName: tag?.name)
+            presence.update(active, tagName: tag?.name)
         }
     }
 
@@ -82,14 +85,14 @@ final class FocusController {
         if active.isPaused {
             timer.resume(at: now())
             guard let resumed = timer.active else { return }
-            LiveActivityController.update(for: resumed)
+            presence.update(resumed, tagName: nil)
         } else {
             timer.pause(at: now())
             if let paused = timer.active {
-                LiveActivityController.update(for: paused)
+                presence.update(paused, tagName: nil)
             }
         }
-        CountdownAlerts.sync(timer.active)
+        presence.syncAlerts(timer.active)
     }
 
     func endTapped(context: ModelContext) {
@@ -97,8 +100,8 @@ final class FocusController {
         stops += 1
 
         // 不管提早結束、剛好到、還是超時，已經過的時間都照樣存。
-        CountdownAlerts.sync(nil)
-        LiveActivityController.end()
+        presence.syncAlerts(nil)
+        presence.hide()
         let finished = timer.end(at: now())
         otherDevices.publish(nil)
         if let finished {
@@ -110,8 +113,8 @@ final class FocusController {
     func abort() {
         guard timer.active != nil else { return }
         stops += 1
-        CountdownAlerts.sync(nil)
-        LiveActivityController.end()
+        presence.syncAlerts(nil)
+        presence.hide()
         timer.clear()
         otherDevices.publish(nil)
     }
@@ -123,12 +126,11 @@ final class FocusController {
         otherDevices.publish(timer.active)
         otherDevices.reload()
         if !timer.isRunning {
-            LiveActivityController.end()
+            presence.hide()
         }
-        // 鬧鐘權限在系統設定被撤掉：開關跟著關掉，這次倒數改用通知。
-        if UserDefaults.standard.bool(forKey: DenAlarm.modeKey), !DenAlarm.isAuthorized {
-            UserDefaults.standard.set(false, forKey: DenAlarm.modeKey)
-            CountdownAlerts.sync(timer.active)
+        // 鬧鐘用不了了，這次倒數改用通知。
+        if presence.turnOffAlarmModeIfRevoked() {
+            presence.syncAlerts(timer.active)
         }
     }
 
@@ -147,7 +149,7 @@ final class FocusController {
 
         // 等級是玩家的，所有角色共用；時間還是記在陪著專注的這一隻身上。
         let characterID = finished.characterID ?? PetSprites.defaultCharacterID
-        let sessions = (try? context.fetch(FetchDescriptor<FocusSession>())) ?? []
+        let sessions = (try? FocusSession.all(in: context)) ?? []
 
         // 兩台裝置同時計時時，已經同步進來的紀錄是完整的，這一筆只填剩下的空檔。
         let taken = sessions.filter { !$0.isManual && $0.endedAt > $0.startedAt }
@@ -158,7 +160,7 @@ final class FocusController {
         let before = Level(totalSeconds: Level.totalSeconds(in: sessions, isManual: \.isManual, duration: \.duration))
 
         // 標籤被刪掉了或找不到時，補第一個，每筆紀錄一定要有標籤。
-        let sessionTag = tag(withID: finished.tagID, context: context) ?? TagMaintenance.fallbackTag(context: context)
+        let sessionTag = TagMaintenance.tagOrFallback(id: finished.tagID, context: context)
         for piece in pieces {
             let record = FocusSession(
                 startedAt: piece.startedAt,
@@ -207,15 +209,6 @@ final class FocusController {
         }
         guard let celebration, celebration.didHatch, let name,
               let library = CharacterLibrary.current(in: context) else { return }
-        var collection = library.collection
-        collection.rename(celebration.characterID, to: name)
-        library.collection = collection
-        try? context.save()
-    }
-
-    private func tag(withID id: UUID?, context: ModelContext) -> FocusTag? {
-        guard let id else { return nil }
-        let descriptor = FetchDescriptor<FocusTag>(predicate: #Predicate { $0.id == id })
-        return try? context.fetch(descriptor).first
+        library.rename(celebration.characterID, to: name, context: context)
     }
 }

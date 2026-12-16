@@ -106,4 +106,38 @@ struct TagMaintenanceTests {
         let replaced = TagMaintenance.mergeDuplicates(context: context)
         #expect(replaced.values.first == expectedKeeper.id)
     }
+
+    @Test func addingTrimsGoesLastAndAdoptsOldRecords() throws {
+        context.insert(FocusTag(name: "Study", order: 4))
+        let orphan = session(tag: nil)
+        orphan.tagName = "Gym"
+        try context.save()
+
+        TagMaintenance.add(name: "  Gym ", context: context)
+        TagMaintenance.add(name: "   ", context: context)
+        #expect(try tags().map(\.name) == ["Study", "Gym"])
+        #expect(try tags().last?.order == 5)
+        #expect(orphan.tag?.name == "Gym")
+    }
+
+    @Test func renamingUpdatesItsRecords() throws {
+        let tag = FocusTag(name: "Study", order: 0)
+        context.insert(tag)
+        let record = session(tag: tag)
+        try context.save()
+
+        TagMaintenance.rename(tag, to: " Math ", context: context)
+        #expect(tag.name == "Math")
+        #expect(record.tagName == "Math")
+        TagMaintenance.rename(tag, to: " ", context: context)
+        #expect(tag.name == "Math")
+    }
+
+    @Test func reorderingFollowsTheGivenOrder() throws {
+        let a = FocusTag(name: "A", order: 0)
+        let b = FocusTag(name: "B", order: 1)
+        [a, b].forEach(context.insert)
+        TagMaintenance.reorder([b, a], context: context)
+        #expect(try tags().map(\.name) == ["B", "A"])
+    }
 }

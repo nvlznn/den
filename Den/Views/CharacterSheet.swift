@@ -108,10 +108,7 @@ struct CharacterSheet: View {
 
     private func saveName() {
         guard let renamingID, let library else { return }
-        var collection = library.collection
-        collection.rename(renamingID, to: newName)
-        library.collection = collection
-        try? modelContext.save()
+        library.rename(renamingID, to: newName, context: modelContext)
     }
 }
 

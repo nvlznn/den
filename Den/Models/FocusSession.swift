@@ -30,6 +30,11 @@ final class FocusSession {
         self.isManual = isManual
     }
 
+    @MainActor
+    static func all(in context: ModelContext) throws -> [FocusSession] {
+        try context.fetch(FetchDescriptor<FocusSession>())
+    }
+
     /// 紀錄和統計上顯示的標籤名稱：標籤還在就用它現在的名字，被刪掉了就用備份的原名。
     var displayTagName: String {
         tag?.name ?? tagName ?? Self.untaggedName

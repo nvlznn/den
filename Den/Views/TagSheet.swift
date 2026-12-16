@@ -113,34 +113,18 @@ struct TagSheet: View {
         }
     }
 
-    private var trimmedDraft: String {
-        nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
     private func move(from source: IndexSet, to destination: Int) {
         var reordered = tags
         reordered.move(fromOffsets: source, toOffset: destination)
-        for (index, tag) in reordered.enumerated() { tag.order = index }
-        try? modelContext.save()
+        TagMaintenance.reorder(reordered, context: modelContext)
     }
 
     private func add() {
-        guard !trimmedDraft.isEmpty else { return }
-        let order = (tags.map(\.order).max() ?? -1) + 1
-        modelContext.insert(FocusTag(name: trimmedDraft, order: order))
-        try? modelContext.save()
-        // 如果有標籤被刪掉的紀錄原本就叫這個名字，它們歸到新標籤底下。
-        TagMaintenance.adoptOrphans(context: modelContext)
+        TagMaintenance.add(name: nameDraft, context: modelContext)
     }
 
     private func rename(_ tag: FocusTag) {
-        guard !trimmedDraft.isEmpty else { return }
-        tag.name = trimmedDraft
-        for session in tag.sessions ?? [] {
-            session.tagName = trimmedDraft
-        }
-        try? modelContext.save()
-        TagMaintenance.adoptOrphans(context: modelContext)
+        TagMaintenance.rename(tag, to: nameDraft, context: modelContext)
     }
 
     private func delete(_ tag: FocusTag) {

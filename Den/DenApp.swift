@@ -13,7 +13,7 @@ struct DenApp: App {
             || env["XCTestSessionIdentifier"] != nil
     }()
 
-    @State private var controller = FocusController(timer: FocusTimer())
+    @State private var controller = FocusController(timer: FocusTimer(), presence: SystemTimerPresence(), otherDevices: OtherDeviceTimers())
     @State private var eggStore = EggStore()
     @State private var community = CommunityFocusStore()
     @State private var social: SocialStore

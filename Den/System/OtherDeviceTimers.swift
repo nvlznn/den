@@ -8,7 +8,7 @@ import UIKit
 /// 「每個 key 最後寫的贏」，各寫各的就不會互相蓋掉。同步可能慢幾秒到幾分鐘，所以只是提示。
 @MainActor
 @Observable
-final class OtherDeviceTimers {
+final class OtherDeviceTimers: OtherDevices {
     struct Entry: Codable, Equatable, Sendable {
         /// 「iPhone」、「iPad」。iOS 不給 app 讀使用者取的裝置名稱。
         var model: String
@@ -86,7 +86,7 @@ final class OtherDeviceTimers {
     }
 
     /// 「Running on iPad」；同一種裝置時說「another iPhone」。
-    func notice(at now: Date = .now) -> String? {
+    func notice(at now: Date) -> String? {
         guard let other = latestOther(at: now) else { return nil }
         return other.model == model
             ? String(localized: "Running on another \(other.model)")

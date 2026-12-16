@@ -53,6 +53,33 @@ final class CharacterLibrary {
         return library
     }
 
+    /// 領一顆免費蛋；第一顆領過之後改用朋友數換。領不到回傳 nil，存不進去就還原並丟出錯誤。
+    @MainActor
+    func claimEgg(color: EggColor, friendCount: Int, context: ModelContext) throws -> String? {
+        let previous = collection
+        var updated = previous
+        let claimed = previous.canClaimFreeEgg
+            ? updated.claimFreeEgg(color: color)
+            : updated.claimFriendEgg(color: color, friendCount: friendCount)
+        guard let claimed else { return nil }
+        collection = updated
+        do {
+            try context.save()
+        } catch {
+            collection = previous
+            throw error
+        }
+        return claimed
+    }
+
+    @MainActor
+    func rename(_ characterID: String, to name: String, context: ModelContext) {
+        var updated = collection
+        updated.rename(characterID, to: name)
+        collection = updated
+        try? context.save()
+    }
+
     @MainActor
     func reconcile(purchases: [EggPurchase], context: ModelContext) throws {
         var updated = collection

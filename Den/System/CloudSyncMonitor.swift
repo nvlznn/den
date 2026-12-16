@@ -14,6 +14,11 @@ final class CloudSyncMonitor {
     /// iCloud 第一次下載完成，或是根本沒有 iCloud（沒登入、或資料庫只存在本機）。
     private(set) var isReady = false
 
+    /// iCloud 同步進來新資料。
+    static var remoteChanges: NotificationCenter.Publisher {
+        NotificationCenter.default.publisher(for: .NSPersistentStoreRemoteChange)
+    }
+
     @ObservationIgnored private var observer: NSObjectProtocol?
 
     init(usesCloud: Bool, containerID: String) {

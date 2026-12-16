@@ -31,29 +31,36 @@ check_environment_objects() {
   fi
 }
 
-# 現有違規要和清單完全相同：多了是新違規，少了就把清單那行刪掉。清單只能變短。
+# 同一個專案裡不用 import 就能用到別層的型別，所以另外比對型別名稱：$1 這層不能提到後面那些資料夾宣告的型別。
+check_references() {
+  local inner=$1 types
+  shift
+  types=$(grep -rhoE '^((@[A-Za-z]+(\([^)]*\))?|public|final|nonisolated)[[:space:]]+)*(class|struct|enum|actor|protocol)[[:space:]]+[A-Za-z0-9_]+' "$@" --include='*.swift' \
+    | awk '{ print $NF }' | sort -u | paste -sd '|' -)
+  if grep -rnE '' "$inner" --include='*.swift' | sed -E 's#//.*$##' | grep -wE "($types)"; then
+    fail "$inner must not depend on outer layers: define a protocol in Den/Application (see TimerPresence)"
+  fi
+}
+
+# 依賴只能往內：Core（規則）← Models（存下來的資料）← Application（流程）← System / Social / Purchases…（對外連接）與 Views（畫面）。
 check_layers() {
-  local pattern='^[[:space:]]*((@[A-Za-z_]+(\([^)]*\))?|public|package|internal|fileprivate|private)[[:space:]]+)*import[[:space:]]+((struct|class|enum|protocol|func|typealias|let|var)[[:space:]]+)?'
-  local found known
-  found=$({
-    grep -rnE "$pattern" Den/Core --include='*.swift' | grep -vE 'import (Foundation|Observation)$' || true
-    grep -rnE "${pattern}(CloudKit|CoreData|StoreKit)" Den/Views --include='*.swift' || true
-  } | sed -E 's/^([^:]+):[0-9]+:.*import (.*)$/\1 \2/' | sort)
-  known=$(sort <<'LIST'
-Den/Core/CountdownNotifier.swift UserNotifications
-Den/Core/DenAlarm.swift AlarmKit
-Den/Core/DenAlarm.swift AppIntents
-Den/Core/DenAlarm.swift SwiftUI
-Den/Core/NetworkMonitor.swift Network
-Den/Core/NetworkMonitor.swift SwiftUI
-Den/Core/ScreenshotDemo.swift SwiftData
-Den/Views/RootView.swift CoreData
-Den/Views/RootView.swift StoreKit
-LIST
-)
-  if [ "$found" != "$known" ]; then
-    diff <(echo "$known") <(echo "$found") >&2 || true
-    fail "Layer violations changed (> new, < fixed: delete it from the list)"
+  local import='^[[:space:]]*((@[A-Za-z_]+(\([^)]*\))?|public|package|internal|fileprivate|private)[[:space:]]+)*import[[:space:]]+((struct|class|enum|protocol|func|typealias|let|var)[[:space:]]+)?'
+  if grep -rnE "$import" Den/Core --include='*.swift' | grep -vE 'import[[:space:]]+(Foundation|Observation)[[:space:]]*(//.*)?$'; then
+    fail "Den/Core holds pure rules: only Foundation and Observation"
+  fi
+  if grep -rnE "$import" Den/Models Den/Application --include='*.swift' | grep -vE 'import[[:space:]]+(Foundation|Observation|SwiftData|CryptoKit)[[:space:]]*(//.*)?$'; then
+    fail "Den/Models and Den/Application must not use UI or system frameworks: put them in Den/System"
+  fi
+  check_references Den/Core Den/Application Den/Models Den/System Den/LiveActivity Den/Social Den/Community Den/Purchases Den/Views Den/Widget
+  check_references Den/Models Den/Application Den/System Den/LiveActivity Den/Social Den/Community Den/Purchases Den/Views Den/Widget
+  check_references Den/Application Den/System Den/LiveActivity Den/Social Den/Community Den/Purchases Den/Views Den/Widget
+  if grep -rnE "${import}(CloudKit|CoreData|StoreKit)" Den/Views --include='*.swift'; then
+    fail "Den/Views must not talk to iCloud, Core Data or StoreKit directly"
+  fi
+  # 畫面可以用 @Query 讀，寫入要交給 Den/Application。PreviewMenu 是開發用的假資料。
+  if grep -rnE '[cC]ontext\.(insert|delete|save|fetch|fetchCount|transaction|rollback)[[:space:]]*[({]' Den/Views --include='*.swift' \
+      | grep -v '^Den/Views/PreviewMenu.swift:'; then
+    fail "Den/Views must not write to the database: use Den/Application"
   fi
 }
 

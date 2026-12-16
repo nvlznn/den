@@ -64,7 +64,7 @@ struct CarriedEnvironmentTests {
         let social = SocialStore()
         let probe = Probe()
         try render(Presenter(probe: probe)
-            .environment(FocusController(timer: FocusTimer()))
+            .environment(FocusController(timer: FocusTimer(), presence: FakeTimerPresence(), otherDevices: FakeOtherDevices()))
             .environment(CloudSyncMonitor(usesCloud: false, containerID: ""))
             .environment(EggStore(gateway: FakePaymentGateway()))
             .environment(CommunityFocusStore())

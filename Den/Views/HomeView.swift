@@ -72,7 +72,7 @@ struct HomeView: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
-                if let notice = controller.otherDevices.notice() {
+                if let notice = controller.otherDevices.notice(at: .now) {
                     Text(notice)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -420,7 +420,7 @@ private struct TagPopoverList: View {
 
 #Preview {
     HomeView()
-        .environment(FocusController(timer: FocusTimer(defaults: UserDefaults(suiteName: "preview")!)))
+        .environment(FocusController(timer: FocusTimer(defaults: UserDefaults(suiteName: "preview")!), presence: SystemTimerPresence(), otherDevices: OtherDeviceTimers()))
         .environment(RoomStore(social: SocialStore()))
         .environment(NetworkMonitor())
         .modelContainer(for: [FocusSession.self, FocusTag.self], inMemory: true)

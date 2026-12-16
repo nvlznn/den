@@ -1,5 +1,3 @@
-import CoreData
-import StoreKit
 import SwiftData
 import SwiftUI
 
@@ -11,7 +9,6 @@ struct RootView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.requestReview) private var requestReview
     @Environment(FocusController.self) private var controller
     @Environment(CloudSyncMonitor.self) private var cloudSync
 
@@ -109,21 +106,11 @@ struct RootView: View {
             // 等 iCloud 第一次下載完，重新安裝時才不會多建一份；等太久（例如沒網路）就當成新使用者。
             guard cloudSync.isReady || !libraries.isEmpty || eggWaitGaveUp else { return }
             do {
-                let library = try CharacterLibrary.prepare(in: modelContext)
-                var collection = library.collection
-                collection.paidEggs.formUnion(store.legacyEggs)
-                library.collection = collection
-                try library.reconcile(purchases: purchases, context: modelContext)
-                // 別台選的角色可能比角色資料先同步過來：資料到了就換成雲端選的那隻；
-                // 還沒到就先暫時用第一隻（不上傳，才不會蓋掉別台的選擇）。
-                if let synced = SettingsSync.cloudString(.characterID), synced != characterID,
-                   collection.ownedIDs.contains(synced) {
-                    characterID = synced
-                } else if !collection.ownedIDs.contains(characterID), let first = collection.ownedIDs.first {
-                    characterID = first
-                }
-                for session in sessions { FocusContribution.capture(session, context: modelContext) }
-                try modelContext.save()
+                let selected = try LibraryRefresh.run(
+                    selectedCharacterID: characterID, syncedSelection: SettingsSync.cloudString(.characterID),
+                    legacyEggs: store.legacyEggs, purchases: purchases, sessions: sessions, context: modelContext
+                )
+                if selected != characterID { characterID = selected }
             } catch { libraryError = String(localized: "Your progress could not be saved. Please reopen Den and try again.") }
         }
         .task(id: purchaseInput) {
@@ -147,14 +134,7 @@ struct RootView: View {
             // 上次沒傳成功的狀態，這裡補傳。
             await social.publishStatus(controller.timer.active)
         }
-        // 等慶祝畫面收完再問，太早會被正在關的畫面擋掉。
-        .task(id: controller.pendingReview) {
-            guard let moment = controller.pendingReview else { return }
-            do { try await Task.sleep(for: .seconds(0.8)) } catch { return }
-            requestReview()
-            moment.markAsked()
-            controller.pendingReview = nil
-        }
+        .requestsReview($controller.pendingReview)
         .alert("Unable to Save", isPresented: Binding(get: { libraryError != nil }, set: { if !$0 { libraryError = nil } })) {
             Button("OK") { libraryError = nil }
         } message: { Text(libraryError ?? "") }
@@ -194,7 +174,7 @@ struct RootView: View {
         // 正在讀書、暫停或結束：同房間的人靠這個決定角色在哪一區。
         // 時數直接從資料庫讀：按 End 時剛存的那段已經在裡面了（@Query 可能還沒更新），跟狀態一起傳。
         .onChange(of: controller.timer.active, initial: true) { _, active in
-            let latest = (try? modelContext.fetch(FetchDescriptor<FocusSession>())) ?? sessions
+            let latest = (try? FocusSession.all(in: modelContext)) ?? sessions
             let stats = SocialSnapshot.stats(sessions: latest, boundary: DayBoundary(hour: dayStartHour))
             let character = SocialSnapshot.characterID(libraries: libraries, selected: characterID)
             Task { await social.publishStatus(active, stats: stats, characterID: character) }
@@ -213,7 +193,7 @@ struct RootView: View {
             }
         }
         // iCloud 同步進來新資料時
-        .onReceive(NotificationCenter.default.publisher(for: .NSPersistentStoreRemoteChange).receive(on: RunLoop.main)) { _ in
+        .onReceive(CloudSyncMonitor.remoteChanges.receive(on: RunLoop.main)) { _ in
             mergeDuplicateTags()
         }
         .sensoryFeedback(.impact(weight: .light), trigger: controller.petTaps)

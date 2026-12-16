@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// 預設標籤的建立與 iCloud 同步後的整理。
+/// 標籤的新增、修改、刪除，預設標籤的建立，以及 iCloud 同步後的整理。
 @MainActor
 enum TagMaintenance {
     /// 帳號第一次使用時放幾個預設標籤。回傳新建的第一個標籤，給畫面當作預設選擇。
@@ -27,6 +27,42 @@ enum TagMaintenance {
         let tag = FocusTag(name: FocusTag.defaultNames[0], order: 0)
         context.insert(tag)
         return tag
+    }
+
+    /// 指定的標籤；沒指定或已經被刪掉時用 `fallbackTag`。
+    static func tagOrFallback(id: UUID?, context: ModelContext) -> FocusTag {
+        if let id {
+            let descriptor = FetchDescriptor<FocusTag>(predicate: #Predicate { $0.id == id })
+            if let tag = (try? context.fetch(descriptor))?.first { return tag }
+        }
+        return fallbackTag(context: context)
+    }
+
+    /// 加在最後面。空白的名稱不處理。
+    static func add(name: String, context: ModelContext) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        let last = (try? context.fetch(FetchDescriptor<FocusTag>()))?.map(\.order).max() ?? -1
+        context.insert(FocusTag(name: name, order: last + 1))
+        try? context.save()
+        // 如果有標籤被刪掉的紀錄原本就叫這個名字，它們歸到新標籤底下。
+        adoptOrphans(context: context)
+    }
+
+    /// 改名，底下的紀錄一起改。空白的名稱不處理。
+    static func rename(_ tag: FocusTag, to name: String, context: ModelContext) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        tag.name = name
+        for session in tag.sessions ?? [] { session.tagName = name }
+        try? context.save()
+        adoptOrphans(context: context)
+    }
+
+    /// 照傳進來的順序排。
+    static func reorder(_ tags: [FocusTag], context: ModelContext) {
+        for (index, tag) in tags.enumerated() { tag.order = index }
+        try? context.save()
     }
 
     /// 刪掉標籤。底下的紀錄不搬走，改成記住原本的標籤名稱，所以在紀錄和統計裡仍然顯示原名。

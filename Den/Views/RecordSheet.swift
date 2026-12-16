@@ -18,15 +18,12 @@ struct RecordSheet: View {
     @State private var startedAt: Date
     @State private var minutes: Int
 
-    private static let minuteRange = 1...720
-
     init(editing: FocusSession? = nil) {
         self.editing = editing
         if let editing {
             _tagID = State(initialValue: editing.tag?.id)
             _startedAt = State(initialValue: editing.startedAt)
-            let rounded = Int((editing.duration / 60).rounded())
-            _minutes = State(initialValue: min(max(rounded, Self.minuteRange.lowerBound), Self.minuteRange.upperBound))
+            _minutes = State(initialValue: RecordEditing.minutes(of: editing))
         } else {
             _startedAt = State(initialValue: Self.defaultStart)
             _minutes = State(initialValue: 25)
@@ -50,7 +47,7 @@ struct RecordSheet: View {
                 DatePicker("Start", selection: $startedAt, in: ...Date.now)
 
                 Section("Duration") {
-                    HourMinuteWheel(totalMinutes: $minutes, range: Self.minuteRange)
+                    HourMinuteWheel(totalMinutes: $minutes, range: RecordEditing.minuteRange)
                 }
 
                 if editing != nil {
@@ -85,37 +82,17 @@ struct RecordSheet: View {
     }
 
     private func save() {
-        // 孤兒紀錄且沒換標籤：維持原本的標籤名稱，不指定新的標籤。
-        let keepsDeletedTag = orphanName != nil && tagID == nil
-        let tag = tags.first { $0.id == tagID } ?? TagMaintenance.fallbackTag(context: modelContext)
-
         if let editing {
-            let originalMinutes = Int((editing.duration / 60).rounded())
-            let duration = minutes == min(max(originalMinutes, Self.minuteRange.lowerBound), Self.minuteRange.upperBound)
-                ? editing.duration
-                : TimeInterval(minutes * 60)
-            if !keepsDeletedTag {
-                editing.tag = tag
-                editing.tagName = tag.name
-            }
-            editing.startedAt = startedAt
-            editing.endedAt = startedAt.addingTimeInterval(duration)
+            RecordEditing.update(editing, startedAt: startedAt, minutes: minutes, tagID: tagID, context: modelContext)
         } else {
-            modelContext.insert(FocusSession(
-                startedAt: startedAt,
-                endedAt: startedAt.addingTimeInterval(TimeInterval(minutes * 60)),
-                tag: tag,
-                isManual: true
-            ))
+            RecordEditing.add(startedAt: startedAt, minutes: minutes, tagID: tagID, context: modelContext)
         }
-        try? modelContext.save()
         dismiss()
     }
 
     private func delete() {
         if let editing {
-            modelContext.delete(editing)
-            try? modelContext.save()
+            RecordEditing.delete(editing, context: modelContext)
         }
         dismiss()
     }

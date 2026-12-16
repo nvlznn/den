@@ -108,20 +108,12 @@ struct AddEggSheet: View {
 
     private func claimFree() async {
         if isFree {
-            let previous = collection
-            var updated = previous
-            let claimed = collection.canClaimFreeEgg
-                ? updated.claimFreeEgg(color: color)
-                : updated.claimFriendEgg(color: color, friendCount: friendCount)
-            guard let id = claimed else { return }
-            library.collection = updated
             do {
-                try modelContext.save()
+                guard let id = try library.claimEgg(color: color, friendCount: friendCount, context: modelContext) else { return }
                 selectedCharacterID = id
                 SettingsSync.push(.characterID, id)
                 dismiss()
             } catch {
-                library.collection = previous
                 saveError = true
             }
         }

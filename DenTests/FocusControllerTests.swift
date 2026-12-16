@@ -11,6 +11,8 @@ struct FocusControllerTests {
     private var context: ModelContext { container.mainContext }
     private let defaults: UserDefaults
     private let controller: FocusController
+    private let presence = FakeTimerPresence()
+    private let otherDevices = FakeOtherDevices()
     private let library: CharacterLibrary
     private let tag: FocusTag
     private let characterID: String
@@ -23,8 +25,8 @@ struct FocusControllerTests {
         defaults = UserDefaults(suiteName: "FocusControllerTests-\(UUID().uuidString)")!
         let clock = Date.now
         now = clock
-        controller = FocusController(timer: FocusTimer(defaults: defaults),
-                                     otherDevices: OtherDeviceTimers(defaults: defaults),
+        controller = FocusController(timer: FocusTimer(defaults: defaults), presence: presence,
+                                     otherDevices: otherDevices,
                                      now: { clock })
         var collection = CharacterCollection(shuffledIDs: PetSprites.characters.map(\.id))
         let claimed = collection.claimFreeEgg(color: .white)
@@ -65,6 +67,44 @@ struct FocusControllerTests {
         #expect(celebration.characterID == EggColor.white.spriteID)
         #expect(controller.timer.active == nil)
         #expect(controller.stops == 1 && controller.celebrations == 1)
+    }
+
+    @Test func pausingAndEndingKeepAlertsAndLiveActivityInSync() {
+        controller.start(focusMinutes: 25, tag: tag, character: PetSprites.character(id: characterID))
+        #expect(presence.shown == controller.timer.active)
+        #expect(presence.alerts == controller.timer.active)
+        #expect(presence.tagName == "Study")
+        #expect(otherDevices.published == controller.timer.active)
+
+        controller.togglePause()
+        #expect(presence.shown?.isPaused == true)
+        #expect(presence.alerts?.isPaused == true)
+        controller.togglePause()
+        #expect(presence.alerts?.isPaused == false)
+        #expect(presence.tagName == "Study")
+
+        controller.endTapped(context: context)
+        #expect(presence.shown == nil)
+        #expect(presence.alerts == nil)
+        #expect(otherDevices.published == nil)
+    }
+
+    @Test func abortingCancelsAlertsAndLiveActivity() {
+        controller.start(focusMinutes: 25, tag: tag, character: PetSprites.character(id: characterID))
+        controller.abort()
+        #expect(presence.shown == nil)
+        #expect(presence.alerts == nil)
+        #expect(otherDevices.published == nil)
+    }
+
+    @Test func revokedAlarmPermissionReschedulesTheAlert() {
+        controller.start(focusMinutes: 25, tag: tag, character: PetSprites.character(id: characterID))
+        controller.sceneBecameActive()
+        #expect(presence.alertSyncs == 1)
+        presence.isAlarmRevoked = true
+        controller.sceneBecameActive()
+        #expect(presence.alertSyncs == 2)
+        #expect(presence.alerts == controller.timer.active)
     }
 
     @Test func tooShortSessionsAreDropped() throws {

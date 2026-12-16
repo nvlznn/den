@@ -4,7 +4,6 @@ import Foundation
 ///
 /// Widget 不直接讀資料庫（資料庫接著 iCloud），只讀這份小摘要；app 每次紀錄或角色有變就重寫一次。
 struct WidgetSnapshot: Codable, Equatable, Sendable {
-    static let appGroup = "group.dev.noky.den"
     private static let key = "widgetSnapshot"
 
     /// 這份摘要是哪一天（那天的 00:00，依換日時間挪過）。過了換日時間，今天的數字就要歸零。
@@ -30,12 +29,12 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     }
 
     static func load() -> WidgetSnapshot? {
-        guard let data = UserDefaults(suiteName: appGroup)?.data(forKey: key) else { return nil }
+        guard let data = UserDefaults(suiteName: DayBoundary.appGroup)?.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
     }
 
     func save() {
-        UserDefaults(suiteName: Self.appGroup)?.set(try? JSONEncoder().encode(self), forKey: Self.key)
+        UserDefaults(suiteName: DayBoundary.appGroup)?.set(try? JSONEncoder().encode(self), forKey: Self.key)
     }
 
     /// 給 `date` 那一刻顯示用：如果摘要是前幾天的，今天的時間和次數歸零，角色和等級不變。
