@@ -17,6 +17,8 @@ final class FakePaymentGateway: PaymentGateway {
     var behavior = Behavior.succeed
     var catalog = [StoreProduct(id: EggStore.productID, displayPrice: "$0.99")]
     var loadFails = false
+    /// 模擬「舊版商品只會出現在目前權益裡」，用來單獨測 currentEntitlements 這條路。
+    var hidesLegacyFromHistory = false
     private(set) var records: [Record] = []
     private(set) var lastToken: UUID?
     private var nextID: UInt64 = 1000
@@ -93,8 +95,12 @@ final class FakePaymentGateway: PaymentGateway {
         return stream
     }
 
-    func allTransactions() async -> [PaymentTransaction] { records.map(snapshot) }
-    func unfinishedTransactions() async -> [PaymentTransaction] { records.filter { !$0.finished }.map(snapshot) }
+    func allTransactions() async -> [PaymentTransaction] { history.map(snapshot) }
+    func unfinishedTransactions() async -> [PaymentTransaction] { history.filter { !$0.finished }.map(snapshot) }
+
+    private var history: [Record] {
+        hidesLegacyFromHistory ? records.filter { $0.productID == EggStore.productID } : records
+    }
     /// 舊版買的蛋（不是現在這個商品）且沒被退款的，才算目前的權益。
     func currentEntitlements() async -> [PaymentTransaction] {
         records.filter { $0.productID != EggStore.productID && !$0.revoked }.map(snapshot)

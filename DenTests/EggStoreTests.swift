@@ -215,7 +215,7 @@ struct EggStoreTests {
         #expect(gateway.records.isEmpty)
     }
 
-    @Test func unverifiedPurchaseKeepsTheEggReservedUntilThePaymentArrives() async throws {
+    @Test func unverifiedPurchaseIsNotDeliveredAndReleasesTheEgg() async throws {
         let gateway = FakePaymentGateway()
         let (container, library) = try fixture()
         let context = container.mainContext
@@ -223,14 +223,11 @@ struct EggStoreTests {
         gateway.behavior = .unverified
         let result = await store.purchase(color: .white, library: library, context: context)
         #expect(result == nil)
-        #expect(store.message != nil)
+        #expect(store.message == String(localized: "Purchase verification failed."))
         let intent = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
-        #expect(intent.state == "requested")
-        #expect(intent.reservesCharacter)
-        gateway.buy(token: intent.id)
-        await store.retryUnfinished(context: context)
-        #expect(intent.isDelivered)
-        #expect(library.collection.purchasedIDs == [intent.characterID])
+        #expect(intent.state == "cancelled")
+        #expect(!intent.reservesCharacter)
+        #expect(library.collection.ownedIDs.count == 2)
     }
 
     @Test func unknownOutcomeShowsAMessageAndKeepsTheEggReserved() async throws {
@@ -241,19 +238,23 @@ struct EggStoreTests {
         gateway.behavior = .unknown
         let result = await store.purchase(color: .white, library: library, context: context)
         #expect(result == nil)
-        #expect(store.message != nil)
+        #expect(store.message == String(localized: "Purchase failed."))
         let intent = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
         #expect(intent.state == "requested")
         #expect(intent.reservesCharacter)
+        // 不知道有沒有扣款：款項之後到了，依 token 補交付。
         gateway.buy(token: intent.id)
         await store.retryUnfinished(context: context)
         #expect(intent.isDelivered)
+        #expect(library.collection.purchasedIDs == [intent.characterID])
     }
 
     @Test func legacyPurchasesAreRestoredOnLoadUnlessRefunded() async throws {
         let gateway = FakePaymentGateway()
         let (container, _) = try fixture()
         let context = container.mainContext
+        // 舊版商品只經由「目前權益」這條路回來，確認 load() 有讀它。
+        gateway.hidesLegacyFromHistory = true
         let kept = EggSlot(color: .white, number: 1)
         let refunded = EggSlot(color: .black, number: 1)
         gateway.buy(token: nil, productID: kept.productID)
@@ -278,6 +279,8 @@ struct EggStoreTests {
         }
         #expect(receipt.revoked)
         #expect(library.collection.purchasedIDs.isEmpty)
+        // 監聽器只持有弱引用：等待之後還要用到 store，它才不會被提早釋放。
+        #expect(store.message == nil)
     }
 
     @Test func updateReceivedBeforeLoadIsDeliveredByLoad() async throws {
@@ -291,9 +294,37 @@ struct EggStoreTests {
         let store = EggStore(gateway: gateway)
         gateway.emit(gateway.buy(token: intent.id))
         try await Task.sleep(for: .milliseconds(200))
+        // 還沒 load：更新被擱著，沒有交付、也沒有 finish。
         #expect(!intent.isDelivered)
+        #expect(gateway.finishedCount == 0)
         await store.load(context: context)
         #expect(intent.isDelivered)
         #expect(gateway.finishedCount == 1)
+    }
+
+    @Test func legacyRefundPushedWhileOpenRemovesTheEgg() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, _) = try fixture()
+        let context = container.mainContext
+        let slot = EggSlot(color: .white, number: 1)
+        let transaction = gateway.buy(token: nil, productID: slot.productID)
+        let store = await loadedStore(gateway, context: context)
+        #expect(store.legacyEggs == [slot])
+        gateway.refund(transaction.id)
+        gateway.emit(try #require(gateway.current(transaction.id)))
+        for _ in 0..<40 where !store.legacyEggs.isEmpty {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(store.legacyEggs.isEmpty)
+    }
+
+    /// 付款設定檔把蛋定義成消耗型：設成非消耗型的話，第一次買完就不能再買。每個 iOS 版本都檢查。
+    @Test func storeKitConfigurationDeclaresTheEggAsConsumable() throws {
+        final class BundleMarker {}
+        let url = try #require(Bundle(for: BundleMarker.self).url(forResource: "Den", withExtension: "storekit"))
+        let json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let products = try #require(json["products"] as? [[String: Any]])
+        let egg = try #require(products.first { $0["productID"] as? String == EggStore.productID })
+        #expect(egg["type"] as? String == "Consumable")
     }
 }

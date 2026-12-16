@@ -86,8 +86,11 @@ final class EggStore {
         }
         do {
             switch try await gateway.purchase(productID: Self.productID, token: intent.id) {
-            // 驗證失敗或結果不明時，不知道 Apple 有沒有扣款：這顆蛋維持預留，款項之後到了會依 token 補交付。
             case .unverified:
+                if intent.isDelivered { return intent.characterID }
+                // 沒通過驗證的交易不會被交付（只收驗證過的），所以不要一直預留這顆蛋。
+                intent.state = "cancelled"
+                try? context.save()
                 message = String(localized: "Purchase verification failed.")
                 return nil
             case .success(let transaction):
@@ -111,6 +114,7 @@ final class EggStore {
                 intent.state = "cancelled"
                 try context.save()
             case .unknown:
+                // 不知道有沒有扣款：這顆蛋維持預留，款項之後到了會依 token 補交付。
                 if intent.isDelivered { return intent.characterID }
                 message = String(localized: "Purchase failed.")
             }
@@ -130,7 +134,7 @@ final class EggStore {
     @discardableResult
     func deliver(_ transaction: PaymentTransaction, context: ModelContext) -> Bool {
         if let slot = EggSlot(productID: transaction.productID) {
-            if transaction.revocationDate == nil { legacyEggs.insert(slot) }
+            if transaction.revocationDate == nil { legacyEggs.insert(slot) } else { legacyEggs.remove(slot) }
             return true
         }
         guard transaction.productID == Self.productID else { return false }

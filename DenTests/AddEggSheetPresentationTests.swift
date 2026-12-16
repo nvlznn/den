@@ -6,6 +6,9 @@ import UIKit
 
 /// 在真正的視窗裡把「角色列表 → Add Egg」兩層 Sheet 彈出來，環境物件跟 `DenApp` 一樣只在最上層提供。
 /// 缺環境物件時 SwiftUI 會直接中止（Mac 上按 Add Egg 閃退過），測試程序死掉就是失敗。
+/// 注意：這個閃退只在 Mac（Designed for iPad）上重現，iPhone 模擬器上就算改回 `.sheet` 也會過，那邊只是冒煙測試。
+/// 真正的把關是 Mac 目的地：`xcodebuild test -destination 'platform=macOS,arch=arm64,variant=Designed for iPad'`（發版前在本機跑），
+/// 以及 CI 的 grep 檢查（不准直接用 `.sheet(` 等）。
 @Suite(.serialized)
 @MainActor
 struct AddEggSheetPresentationTests {
@@ -39,6 +42,23 @@ struct AddEggSheetPresentationTests {
                             }
                     }
                 }
+        }
+    }
+
+    /// 從 `appPopover` 彈出、而且內容讀環境物件的畫面。
+    fileprivate struct PopoverContent: View {
+        @Environment(EggStore.self) private var store
+        @Environment(SocialStore.self) private var social
+
+        var body: some View { Text(store.message ?? "x").padding() }
+    }
+
+    fileprivate struct PopoverHarness: View {
+        let library: CharacterLibrary
+        @State private var shown = true
+
+        var body: some View {
+            Color.clear.appPopover(isPresented: $shown) { PopoverContent() }
         }
     }
 
@@ -130,5 +150,9 @@ extension AddEggSheetPresentationTests {
 
     @Test func addEggSheetOpensInsideTheCharacterSheet() async throws {
         try await present(depth: 2) { NestedHarness(library: $0) }
+    }
+
+    @Test func popoverContentCanReadEnvironmentObjects() async throws {
+        try await present(depth: 1) { PopoverHarness(library: $0) }
     }
 }

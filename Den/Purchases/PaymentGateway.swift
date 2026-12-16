@@ -16,11 +16,17 @@ struct PaymentTransaction: Sendable {
     let finish: @MainActor @Sendable () async -> Void
 }
 
+enum PaymentError: Error {
+    /// 商品還沒載入，沒有發起付款。
+    case productUnavailable
+}
+
 enum PurchaseOutcome: Sendable {
     case success(PaymentTransaction)
     case unverified
     case pending
     case cancelled
+    /// StoreKit 回了這個版本不認得的結果：不知道有沒有扣款。
     case unknown
 }
 
@@ -37,12 +43,11 @@ protocol PaymentGateway: AnyObject {
 
 @MainActor
 final class StoreKitGateway: PaymentGateway {
-    private var loaded: [String: Product] = [:]
+    private var loaded: [Product] = []
 
     func products(for ids: [String]) async throws -> [StoreProduct] {
-        let found = try await Product.products(for: ids)
-        loaded = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return loaded.values.sorted { $0.id < $1.id }.map { StoreProduct(id: $0.id, displayPrice: $0.displayPrice) }
+        loaded = try await Product.products(for: ids)
+        return loaded.map { StoreProduct(id: $0.id, displayPrice: $0.displayPrice) }
     }
 
     /// 前景的畫面（先找使用中的，再找暫時被蓋住的）。都不在前景就交給系統決定，不要掛在看不見的視窗上。
@@ -53,7 +58,7 @@ final class StoreKitGateway: PaymentGateway {
     }
 
     func purchase(productID: String, token: UUID) async throws -> PurchaseOutcome {
-        guard let product = loaded[productID] else { return .unknown }
+        guard let product = loaded.first(where: { $0.id == productID }) else { throw PaymentError.productUnavailable }
         let options: Set<Product.PurchaseOption> = [.appAccountToken(token)]
         // 明確指定確認視窗要掛在哪個畫面；沒指定時系統要自己猜，猜不到（例如測試）就會一直等。
         let result = if let scene = Self.activeScene {

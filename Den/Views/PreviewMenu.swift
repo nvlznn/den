@@ -26,7 +26,7 @@ struct PreviewMenu: View {
             Button(scenario.rawValue) { self.scenario = scenario }
         }
         .navigationTitle(Text(verbatim: "Preview"))
-        .fullScreenCover(item: $scenario) { scenario in
+        .appFullScreenCover(item: $scenario) { scenario in
             content(scenario)
         }
     }
@@ -121,7 +121,7 @@ private struct FirstLaunchFlow: View {
     var body: some View {
         FirstEggView(library: library, selectedCharacterID: $characterID, syncsChoice: false)
             .overlay(alignment: .topTrailing) { CloseButton(action: onClose) }
-            .fullScreenCover(isPresented: $guidePending) {
+            .appFullScreenCover(isPresented: $guidePending) {
                 // 直接關掉整個預覽，不先收起導覽，不然會先露出底下的選蛋畫面。
                 // 跟真的一樣接著跳評分視窗（開發版不看「只問一次」）。
                 OnboardingGuideView(eggColor: EggColor.of(characterID: characterID) ?? .white) {
