@@ -171,20 +171,23 @@ struct CharacterCollectionTests {
         #expect(!collection.canClaimFreeEgg)
     }
 
-    @Test func displayOrderIsSeparateFromTheEggDeckAndSurvivesCoding() throws {
-        var collection = CharacterCollection(legacyIDs: ["mochi", "drop"], shuffledIDs: ids)
-        #expect(collection.displayIDs == ["mochi", "drop"])
-        collection.setDisplayOrder(["drop", "orb", "mochi", "drop"])
-        #expect(collection.displayIDs == ["drop", "mochi"])
+    @Test func listIsRankedByFocusTimeAndTiesFollowTheDeck() {
+        let collection = CharacterCollection(legacyIDs: ["mochi", "drop", "orb"], shuffledIDs: ids)
+        let owned = collection.ownedIDs
+        #expect(collection.rankedIDs(totals: [:]) == owned)
+        let ranked = collection.rankedIDs(totals: ["drop": 60, "orb": 600])
+        #expect(ranked.prefix(2) == ["orb", "drop"])
+        #expect(Set(ranked) == Set(owned))
         #expect(collection.order == ids)
-        let decoded = try JSONDecoder().decode(CharacterCollection.self, from: JSONEncoder().encode(collection))
-        #expect(decoded.displayIDs == ["drop", "mochi"])
     }
 
-    @Test func savesWithoutDisplayOrderDecodeWithDeckOrder() throws {
-        let json = #"{"order":["fangfang","mochi","orb","drop","cloud","doudou"],"freeIDs":["mochi"],"legacyIDs":[],"paidEggs":[],"purchasedIDs":[],"revealed":[]}"#
+    @Test func savesWithAnOldCustomOrderStillDecodeAndIgnoreIt() throws {
+        // 以前版本存過手動排序（displayOrder）；現在不用了，讀進來要忽略、不能壞。
+        let json = #"{"order":["fangfang","mochi","orb","drop","cloud","doudou"],"freeIDs":["mochi"],"legacyIDs":["drop"],"paidEggs":[],"purchasedIDs":[],"revealed":[],"displayOrder":["drop","mochi"]}"#
         let collection = try JSONDecoder().decode(CharacterCollection.self, from: Data(json.utf8))
-        #expect(collection.displayIDs == ["mochi"])
+        #expect(collection.rankedIDs(totals: [:]) == collection.ownedIDs)
+        let text = try String(decoding: JSONEncoder().encode(collection), as: UTF8.self)
+        #expect(!text.contains("displayOrder"))
     }
 
     @Test func oldSingleColorDevelopmentSaveMigratesWithoutLosingSpecies() throws {
