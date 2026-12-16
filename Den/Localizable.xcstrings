@@ -2038,6 +2038,16 @@
         }
       }
     },
+    "Collection full. Purchase saved by Apple." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖鑑已滿。Apple已保存這筆購買。"
+          }
+        }
+      }
+    },
     "Purchase saved by Apple. Reopen Den to finish." : {
       "localizations" : {
         "zh-Hant" : {

@@ -56,10 +56,14 @@ struct CharacterCollection: Codable, Equatable, Sendable {
     }
 
     var ownedIDs: [String] {
-        let owned = Set(freeIDs).union(legacyIDs).union(purchasedIDs).union(friendEggIDs)
-            .union(paidEggs.compactMap(characterID(for:)))
+        let owned = ownedWithoutPurchaseIDs.union(purchasedIDs)
         return order.filter { owned.contains($0) }
     }
+
+    var ownedWithoutPurchaseIDs: Set<String> {
+        Set(freeIDs).union(legacyIDs).union(friendEggIDs).union(paidEggs.compactMap(characterID(for:)))
+    }
+
     /// 角色列表的順序：專注時間由多到少，時間一樣就照蛋的抽取順序（`order`）。使用者不能自己排。
     func rankedIDs(totals: [String: TimeInterval]) -> [String] {
         CharacterRanking.sorted(ownedIDs, totals: totals)

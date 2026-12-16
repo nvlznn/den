@@ -16,6 +16,8 @@ final class EggStore {
     @ObservationIgnored private var context: ModelContext?
     @ObservationIgnored private var listener: Task<Void, Never>?
     @ObservationIgnored private var isRetrying = false
+    /// 每次回到前景都會重試，同一筆只提示一次。
+    @ObservationIgnored private var reportedFullIDs = Set<String>()
 
     var product: StoreProduct? { products.first { $0.id == Self.productID } }
 
@@ -89,7 +91,7 @@ final class EggStore {
             case .unverified:
                 if intent.isDelivered { return intent.characterID }
                 // 沒通過驗證的交易不會被交付（只收驗證過的），所以不要一直預留這顆蛋。
-                // 款項若之後以驗證過的身分到達，deliver 會依 token 補交付；角色被佔走時改配同色的另一隻。
+                // 款項若之後以驗證過的身分到達，deliver 會依 token 補交付。
                 intent.state = "cancelled"
                 try? context.save()
                 message = String(localized: "Purchase verification failed.")
@@ -151,11 +153,13 @@ final class EggStore {
                 // Its private iCloud intent may not have downloaded yet.
                 return false
             }
-            // 只對從未交付過的收據挑角色：交付過又被退款的，不能再被改寫。
-            if intent.state != "delivered" {
+            // 交付過的收據不能再被改寫；已退款的不需要角色。
+            if intent.state != "delivered", transaction.revocationDate == nil {
                 guard let characterID = freeCharacterID(for: intent, among: purchases, in: library) else {
                     // 圖鑑已經沒有空位可以給這筆款項：不結案，款項留在 Apple 那邊，讓問題看得到，不要吞掉。
-                    message = String(localized: "Purchase saved by Apple. Reopen Den to finish.")
+                    if reportedFullIDs.insert(transactionID).inserted {
+                        message = String(localized: "Collection full. Purchase saved by Apple.")
+                    }
                     return false
                 }
                 intent.characterID = characterID
@@ -172,21 +176,16 @@ final class EggStore {
         }
     }
 
-    /// 這筆款項要交付的角色。通常就是付款前預留的那隻；晚到的款項（取消或釋放預留之後才到）遇到它已被佔走，
-    /// 就改配同顏色的另一隻，同色沒有了再給別的顏色。完全沒有空位時回傳 nil。
-    /// 圖鑑裡「只靠購買」進來的角色，要有別張已交付的收據撐腰才算被佔走：
-    /// 跨裝置時圖鑑可能比這張收據先同步過來，那隻就是這筆款項自己的，不能因此改配成第二隻。
+    /// 通常就是付款前預留的那隻；被佔走時改配同色的另一隻，再來是別的顏色。沒有空位時回傳 nil。
     private func freeCharacterID(for intent: EggPurchase, among purchases: [EggPurchase], in library: CharacterLibrary) -> String? {
         let others = purchases.filter { $0.id != intent.id }
         let collection = library.collection
-        let taken = Set(collection.ownedIDs).subtracting(collection.purchasedIDs)
-            .union(others.filter(\.isDelivered).map(\.characterID))
-            .union(EggPurchase.reservedIDs(in: others))
-        guard taken.contains(intent.characterID) else { return intent.characterID }
-        func firstFree(in colors: [EggColor]) -> String? {
-            collection.order.first { id in !taken.contains(id) && colors.contains { $0.characterIDs.contains(id) } }
-        }
-        let preferred = EggColor(rawValue: intent.colorRaw).map { [$0] } ?? []
-        return firstFree(in: preferred) ?? firstFree(in: EggColor.allCases)
+        let claimedByOthers = EggPurchase.reservedIDs(in: others).union(others.filter(\.isDelivered).map(\.characterID))
+        // 圖鑑可能比收據先從別台同步過來：預留的那隻若只出現在 purchasedIDs，就是這筆款項自己的。
+        if !collection.ownedWithoutPurchaseIDs.union(claimedByOthers).contains(intent.characterID) { return intent.characterID }
+        // 換一隻時沒有這個例外：purchasedIDs 裡的可能屬於別筆還沒同步到的收據。
+        let free = collection.order.filter { !collection.ownedIDs.contains($0) && !claimedByOthers.contains($0) }
+        let sameColor = EggColor(rawValue: intent.colorRaw)?.characterIDs ?? []
+        return free.first { sameColor.contains($0) } ?? free.first
     }
 }

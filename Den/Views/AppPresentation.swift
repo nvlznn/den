@@ -7,9 +7,8 @@ import SwiftUI
 /// App 裡一律用 `appSheet` / `appFullScreenCover` / `appPopover`，不要直接用 `.sheet` / `.fullScreenCover` / `.popover`（CI 會檢查）。
 /// 新增環境物件時要改四處，名稱要一樣：`DenApp` 注入、`CarriedEnvironment` 的屬性、`Carried` 的欄位與 `snapshot`、`apply` 裡的 `Inject`。
 /// CI 比對 `DenApp`、`CarriedEnvironment`、`Inject` 三邊的名稱（用名稱，不是型別）。
-/// 讀出目前的環境物件。
 @MainActor
-private struct CarriedEnvironment: DynamicProperty {
+struct CarriedEnvironment: DynamicProperty {
     @Environment(FocusController.self) private var controller: FocusController?
     @Environment(CloudSyncMonitor.self) private var cloudSync: CloudSyncMonitor?
     @Environment(EggStore.self) private var eggStore: EggStore?
@@ -27,7 +26,7 @@ private struct CarriedEnvironment: DynamicProperty {
 }
 
 @MainActor
-private struct Carried {
+struct Carried {
     let controller: FocusController?
     let cloudSync: CloudSyncMonitor?
     let eggStore: EggStore?

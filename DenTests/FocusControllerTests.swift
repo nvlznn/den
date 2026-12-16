@@ -177,7 +177,18 @@ struct FocusControllerTests {
 
     @Test func petTapMakesThePetHappy() {
         controller.petTapped()
-        #expect(controller.happySince != nil)
+        #expect(controller.happySince == now)
         #expect(controller.petTaps == 1)
+    }
+
+    @Test func startAndPauseUseTheInjectedClock() throws {
+        let character = try #require(PetSprites.characters.first)
+        controller.start(focusMinutes: TimerMode.unlimitedMinutes, tag: tag, character: character)
+        #expect(controller.timer.active?.startedAt == now)
+        controller.togglePause()
+        #expect(controller.timer.active?.pausedAt == now)
+        controller.togglePause()
+        #expect(controller.timer.active?.pausedTotal == 0)
+        controller.abort()
     }
 }

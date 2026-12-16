@@ -18,10 +18,16 @@ final class EggPurchase {
         self.characterID = characterID
     }
 
-    var reservesCharacter: Bool { !revoked && (state == "requested" || state == "pending") }
+    /// Apple 不會通知「家長拒絕」，所以沒有下文的購買過期後要放掉角色。
+    /// 過期後才到的款項仍會交付，角色被佔走就換一隻（見 EggStore.deliver）。
+    static let reservationLifetime: TimeInterval = 7 * 86_400
+
+    func reservesCharacter(at now: Date = .now) -> Bool {
+        !revoked && (state == "requested" || state == "pending") && now.timeIntervalSince(createdAt) < Self.reservationLifetime
+    }
     var isDelivered: Bool { state == "delivered" && !revoked }
 
-    static func reservedIDs(in purchases: [EggPurchase]) -> Set<String> {
-        Set(purchases.filter(\.reservesCharacter).map(\.characterID))
+    static func reservedIDs(in purchases: [EggPurchase], at now: Date = .now) -> Set<String> {
+        Set(purchases.filter { $0.reservesCharacter(at: now) }.map(\.characterID))
     }
 }

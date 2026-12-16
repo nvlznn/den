@@ -6,9 +6,8 @@ import UIKit
 
 /// 在真正的視窗裡把「角色列表 → Add Egg」兩層 Sheet 彈出來，環境物件跟 `DenApp` 一樣只在最上層提供。
 /// 缺環境物件時 SwiftUI 會直接中止（Mac 上按 Add Egg 閃退過），測試程序死掉就是失敗。
-/// 注意：這個閃退只在 Mac（Designed for iPad）上重現，iPhone 模擬器上就算改回 `.sheet` 也會過，那邊只是冒煙測試。
-/// 真正的把關是 Mac 目的地：`xcodebuild test -destination 'platform=macOS,arch=arm64,variant=Designed for iPad'`（發版前在本機跑），
-/// 以及 CI 的 grep 檢查（不准直接用 `.sheet(` 等）。
+/// 這幾個測試只有在 Mac（Designed for iPad）上才抓得到那個閃退：iPhone 的 Sheet 會自己繼承環境。
+/// CI 只有 iPhone 模擬器（Mac 需要簽名），那邊靠 `CarriedEnvironmentTests` 把關。
 @Suite(.serialized)
 @MainActor
 struct AddEggSheetPresentationTests {
@@ -159,7 +158,8 @@ extension AddEggSheetPresentationTests {
     @Test func popoverContentCanReadEnvironmentObjects() async throws {
         try await present(depth: 1, inspect: { top in
             // 手機寬度下也要維持 popover，不能被改成 sheet（HomeView 的標籤選單靠這個）。
-            #expect(top.modalPresentationStyle == .popover)
+            // modalPresentationStyle 兩種情況都是 .popover，所以看寬度：sheet 會佔滿視窗。
+            #expect(top.view.bounds.width < (top.view.window?.bounds.width ?? 0))
         }) { _ in PopoverHarness() }
     }
 }

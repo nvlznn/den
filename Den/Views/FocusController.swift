@@ -56,7 +56,7 @@ final class FocusController {
 
     func start(focusMinutes: Int, tag: FocusTag?, character: PetCharacter, displayCharacterID: String? = nil) {
         let mode = TimerMode(focusMinutes: focusMinutes)
-        timer.start(mode, tagID: tag?.id, characterID: character.id)
+        timer.start(mode, tagID: tag?.id, characterID: character.id, at: now())
         starts += 1
         otherDevices.publish(timer.active)
 
@@ -80,11 +80,11 @@ final class FocusController {
         pauseToggles += 1
 
         if active.isPaused {
-            timer.resume()
+            timer.resume(at: now())
             guard let resumed = timer.active else { return }
             LiveActivityController.update(for: resumed)
         } else {
-            timer.pause()
+            timer.pause(at: now())
             if let paused = timer.active {
                 LiveActivityController.update(for: paused)
             }

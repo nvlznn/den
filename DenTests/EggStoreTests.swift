@@ -136,7 +136,7 @@ struct EggStoreTests {
         #expect(library.collection.ownedIDs.count == 2)
         let intent = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
         #expect(intent.state == "pending")
-        #expect(intent.reservesCharacter)
+        #expect(intent.reservesCharacter())
         gateway.approvePending()
         await store.retryUnfinished(context: context)
         #expect(intent.isDelivered)
@@ -226,7 +226,7 @@ struct EggStoreTests {
         #expect(store.message == String(localized: "Purchase verification failed."))
         let intent = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
         #expect(intent.state == "cancelled")
-        #expect(!intent.reservesCharacter)
+        #expect(!intent.reservesCharacter())
         #expect(library.collection.ownedIDs.count == 2)
     }
 
@@ -241,7 +241,7 @@ struct EggStoreTests {
         #expect(store.message == String(localized: "Purchase failed."))
         let intent = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
         #expect(intent.state == "requested")
-        #expect(intent.reservesCharacter)
+        #expect(intent.reservesCharacter())
         // 不知道有沒有扣款：款項之後到了，依 token 補交付。
         gateway.buy(token: intent.id)
         await store.retryUnfinished(context: context)
@@ -425,7 +425,12 @@ struct EggStoreTests {
         gateway.buy(token: first.id)
         await store.retryUnfinished(context: context)
         #expect(!first.isDelivered)
-        #expect(store.message == String(localized: "Purchase saved by Apple. Reopen Den to finish."))
+        #expect(store.message == String(localized: "Collection full. Purchase saved by Apple."))
+        // 每次回到前景都會重試：不重複跳提示，也一直不結案。
+        store.message = nil
+        await store.retryUnfinished(context: context)
+        #expect(store.message == nil)
+        #expect(!first.isDelivered)
         #expect(gateway.finishedCount == 2)
         #expect(library.collection.purchasedIDs.count == 2)
     }
@@ -448,5 +453,75 @@ struct EggStoreTests {
         #expect(refunded.characterID == refundedCharacter)
         #expect(refunded.revoked)
         #expect(library.collection.purchasedIDs == [second])
+    }
+
+    /// 圖鑑裡有別台買的角色、但那張收據還沒同步過來：換角色時不能挑到它，不然兩筆款項只得到一隻。
+    @Test func replacementNeverPicksAGrantWhoseReceiptHasNotSynced() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        gateway.behavior = .unverified
+        _ = await store.purchase(color: .white, library: library, context: context)
+        let late = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
+        gateway.behavior = .succeed
+        let second = try #require(await store.purchase(color: .white, library: library, context: context))
+        var collection = library.collection
+        let synced = try #require(collection.order.first {
+            EggColor.white.characterIDs.contains($0) && !collection.ownedIDs.contains($0)
+        })
+        collection.purchasedIDs.insert(synced)
+        library.collection = collection
+        try context.save()
+        gateway.buy(token: late.id)
+        await store.retryUnfinished(context: context)
+        #expect(late.isDelivered)
+        #expect(late.characterID != synced && late.characterID != second)
+        #expect(library.collection.purchasedIDs.count == 3)
+    }
+
+    /// 圖鑑滿了，而從沒交付過的款項已被退款：不需要角色，直接結案，不提示。
+    @Test func refundOfAnUndeliveredPaymentIsFinishedEvenWhenFull() async throws {
+        let gateway = FakePaymentGateway()
+        let ids = Array(EggColor.white.characterIDs.prefix(2)) + Array(EggColor.black.characterIDs.prefix(2))
+        let (container, library) = try fixture(ids: ids)
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        gateway.behavior = .unverified
+        _ = await store.purchase(color: .white, library: library, context: context)
+        let late = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
+        gateway.behavior = .succeed
+        _ = try #require(await store.purchase(color: .white, library: library, context: context))
+        _ = try #require(await store.purchase(color: .black, library: library, context: context))
+        store.message = nil
+        gateway.refund(gateway.buy(token: late.id).id)
+        await store.retryUnfinished(context: context)
+        #expect(late.revoked)
+        #expect(store.message == nil)
+        #expect(gateway.finishedCount == 3)
+        #expect(library.collection.isFull)
+    }
+
+    /// 家長拒絕時 Apple 不會通知：過期後放掉角色；之後才核准的款項仍然會交付。
+    @Test func expiredPendingPurchaseReleasesTheEggButIsStillDelivered() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        gateway.behavior = .pending
+        _ = await store.purchase(color: .white, library: library, context: context)
+        let intent = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
+        let expiry = intent.createdAt.addingTimeInterval(EggPurchase.reservationLifetime)
+        #expect(intent.reservesCharacter(at: expiry.addingTimeInterval(-1)))
+        #expect(!intent.reservesCharacter(at: expiry))
+        intent.createdAt = .now.addingTimeInterval(-EggPurchase.reservationLifetime)
+        gateway.behavior = .succeed
+        let second = try #require(await store.purchase(color: .white, library: library, context: context))
+        #expect(second == intent.characterID)
+        gateway.buy(token: intent.id)
+        await store.retryUnfinished(context: context)
+        #expect(intent.isDelivered)
+        #expect(library.collection.purchasedIDs == [second, intent.characterID])
+        #expect(library.collection.purchasedIDs.count == 2)
     }
 }
