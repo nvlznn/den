@@ -366,4 +366,87 @@ struct EggStoreTests {
         #expect(EggPurchase.reservedIDs(in: receipts).isEmpty)
         #expect(gateway.records.isEmpty)
     }
+
+    /// 跨裝置：另一台已經交付，圖鑑先同步過來、這張收據還停在 requested。同一筆款項在這台交付時，要保留原本那隻，不能再配第二隻。
+    @Test func grantSyncedAheadOfItsReceiptIsNotTreatedAsTaken() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let id = try #require(library.collection.characterID(for: library.collection.nextPaidEgg(of: .white)!))
+        let intent = EggPurchase(color: .white, characterID: id)
+        context.insert(intent)
+        var collection = library.collection
+        collection.purchasedIDs.insert(id)
+        library.collection = collection
+        try context.save()
+        gateway.buy(token: intent.id)
+        _ = await loadedStore(gateway, context: context)
+        #expect(intent.isDelivered)
+        #expect(intent.characterID == id)
+        #expect(library.collection.purchasedIDs == [id])
+        #expect(gateway.finishedCount == 1)
+    }
+
+    /// 同色用完了：晚到的款項改配別的顏色，不能付了錢卻沒東西。
+    @Test func lateTransactionFallsBackToAnotherColorWhenItsColorIsFull() async throws {
+        let gateway = FakePaymentGateway()
+        let ids = Array(EggColor.white.characterIDs.prefix(3)) + Array(EggColor.black.characterIDs.prefix(3))
+        let (container, library) = try fixture(ids: ids)
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        gateway.behavior = .unverified
+        _ = await store.purchase(color: .white, library: library, context: context)
+        let first = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
+        gateway.behavior = .succeed
+        _ = try #require(await store.purchase(color: .white, library: library, context: context))
+        _ = try #require(await store.purchase(color: .white, library: library, context: context))
+        gateway.buy(token: first.id)
+        await store.retryUnfinished(context: context)
+        #expect(first.isDelivered)
+        #expect(EggColor.black.characterIDs.contains(first.characterID))
+        #expect(library.collection.purchasedIDs.count == 3)
+        #expect(gateway.finishedCount == 3)
+    }
+
+    /// 圖鑑完全滿了：不結案、不吞掉款項，讓它留在 Apple 那邊，並顯示訊息。
+    @Test func lateTransactionWithNoFreeCharacterIsNotFinished() async throws {
+        let gateway = FakePaymentGateway()
+        let ids = Array(EggColor.white.characterIDs.prefix(2)) + Array(EggColor.black.characterIDs.prefix(2))
+        let (container, library) = try fixture(ids: ids)
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        gateway.behavior = .unverified
+        _ = await store.purchase(color: .white, library: library, context: context)
+        let first = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
+        gateway.behavior = .succeed
+        _ = try #require(await store.purchase(color: .white, library: library, context: context))
+        _ = try #require(await store.purchase(color: .black, library: library, context: context))
+        #expect(library.collection.isFull)
+        gateway.buy(token: first.id)
+        await store.retryUnfinished(context: context)
+        #expect(!first.isDelivered)
+        #expect(store.message == String(localized: "Purchase saved by Apple. Reopen Den to finish."))
+        #expect(gateway.finishedCount == 2)
+        #expect(library.collection.purchasedIDs.count == 2)
+    }
+
+    /// 已交付又被退款的收據，之後角色被別筆購買拿走時，不能被悄悄改寫成另一隻。
+    @Test func refundedReceiptKeepsItsCharacterWhenReprocessed() async throws {
+        let gateway = FakePaymentGateway()
+        let (container, library) = try fixture()
+        let context = container.mainContext
+        let store = await loadedStore(gateway, context: context)
+        let refundedCharacter = try #require(await store.purchase(color: .white, library: library, context: context))
+        let refunded = try #require(context.fetch(FetchDescriptor<EggPurchase>()).first)
+        gateway.refund(try #require(gateway.records.first).id)
+        await store.retryUnfinished(context: context)
+        #expect(refunded.revoked)
+        // 那隻空出來了，第二筆購買拿到同一隻。
+        let second = try #require(await store.purchase(color: .white, library: library, context: context))
+        #expect(second == refundedCharacter)
+        await store.retryUnfinished(context: context)
+        #expect(refunded.characterID == refundedCharacter)
+        #expect(refunded.revoked)
+        #expect(library.collection.purchasedIDs == [second])
+    }
 }

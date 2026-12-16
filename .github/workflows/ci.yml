@@ -20,12 +20,12 @@ jobs:
       - name: Check sheets carry environment objects
         run: |
           # 註解先去掉再比對：整行的 // 與區塊註解的行，以及行尾的 // （前面是空白才算，字串裡的 https:// 不算）。
-          if grep -rnE '\.(sheet|fullScreenCover|popover)\(' Den --include='*.swift' \
+          if grep -rnE '\.(sheet|fullScreenCover|popover|inspector)\(' Den --include='*.swift' \
               | grep -v 'Den/Views/AppPresentation.swift' \
               | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|/\*|\*)' \
               | sed -E 's#(^|[[:space:]])//.*$#\1#' \
-              | grep -E '\.(sheet|fullScreenCover|popover)\('; then
-            echo "::error::Use appSheet / appFullScreenCover / appPopover (see Den/Views/AppPresentation.swift)"
+              | grep -E '\.(sheet|fullScreenCover|popover|inspector)\('; then
+            echo "::error::Use appSheet / appFullScreenCover / appPopover; for .inspector( add an app wrapper first (see Den/Views/AppPresentation.swift)"
             exit 1
           fi
           # DenApp 注入的環境物件、CarriedEnvironment 讀的、Inject 的，三邊的「名稱」要完全一樣。

@@ -54,7 +54,6 @@ struct AddEggSheetPresentationTests {
             // 兩個物件都讀：少任何一個，Mac 上就會中止。
             Text("\(String(describing: type(of: store))) \(String(describing: type(of: social)))")
                 .padding()
-                .presentationCompactAdaptation(.popover)
         }
     }
 

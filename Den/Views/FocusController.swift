@@ -43,9 +43,13 @@ final class FocusController {
     private(set) var stops = 0
     private(set) var pauseToggles = 0
 
-    init(timer: FocusTimer, otherDevices: OtherDeviceTimers = OtherDeviceTimers()) {
+    /// 現在的時間。正式版用系統時鐘；測試傳固定的時間，結果才不會隨機器快慢變動。
+    @ObservationIgnored private let now: @MainActor () -> Date
+
+    init(timer: FocusTimer, otherDevices: OtherDeviceTimers = OtherDeviceTimers(), now: @escaping @MainActor () -> Date = { .now }) {
         self.timer = timer
         self.otherDevices = otherDevices
+        self.now = now
     }
 
     // MARK: 開始與結束
@@ -95,7 +99,7 @@ final class FocusController {
         // 不管提早結束、剛好到、還是超時，已經過的時間都照樣存。
         CountdownAlerts.sync(nil)
         LiveActivityController.end()
-        let finished = timer.end(at: .now)
+        let finished = timer.end(at: now())
         otherDevices.publish(nil)
         if let finished {
             record(finished, context: context)
@@ -131,7 +135,7 @@ final class FocusController {
     // MARK: 寵物
 
     func petTapped() {
-        happySince = .now
+        happySince = now()
         petTaps += 1
     }
 

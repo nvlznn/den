@@ -98,7 +98,8 @@ private struct AppPopover<Popover: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         let snapshot = carried.snapshot
-        content.popover(isPresented: $isPresented) { snapshot.apply(to: popover()) }
+        // iPhone 的窄畫面也維持 popover，不要被改成 sheet。
+        content.popover(isPresented: $isPresented) { snapshot.apply(to: popover().presentationCompactAdaptation(.popover)) }
     }
 }
 

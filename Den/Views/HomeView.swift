@@ -353,7 +353,6 @@ private struct RunningTime: View {
                     isPickingTag = false
                     onSelectTag(tag)
                 }
-                .presentationCompactAdaptation(.popover)
             }
             .accessibilityLabel(String(localized: "Tag, \(tagName ?? String(localized: "none"))"))
             .accessibilityHint("Change tag")
