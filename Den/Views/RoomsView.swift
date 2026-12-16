@@ -29,10 +29,10 @@ struct RoomsView: View {
                     }
                 }
                 .navigationDestination(for: String.self) { RoomView(roomID: $0) }
-                .sheet(isPresented: $isCreating) {
+                .appSheet(isPresented: $isCreating) {
                     CreateRoomSheet { roomID in path.append(roomID) }
                 }
-                .fullScreenCover(isPresented: $isScanning) {
+                .appFullScreenCover(isPresented: $isScanning) {
                     QRScannerSheet { text in
                         guard let link = RoomLink(link: text) else { return false }
                         isScanning = false
@@ -40,7 +40,7 @@ struct RoomsView: View {
                         return true
                     }
                 }
-                .sheet(item: joinLink) { link in
+                .appSheet(item: joinLink) { link in
                     JoinRoomSheet(link: link) { roomID in path.append(roomID) }
                 }
         }
@@ -410,7 +410,7 @@ struct RoomView: View {
                         .accessibilityLabel("Room Info")
                     }
                 }
-                .sheet(isPresented: $isShowingInfo) {
+                .appSheet(isPresented: $isShowingInfo) {
                     RoomInfoSheet(roomID: roomID)
                 }
             } else {

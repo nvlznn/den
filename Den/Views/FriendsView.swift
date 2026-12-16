@@ -33,9 +33,9 @@ struct FriendsView: View {
                     }
                 }
                 .navigationDestination(for: FriendProfile.self) { FriendDetailView(profile: $0) }
-                .sheet(isPresented: $isAdding) { AddFriendSheet() }
-                .sheet(isPresented: $isShowingProfile) { ProfileSheet() }
-                .sheet(item: linkedID) { item in
+                .appSheet(isPresented: $isAdding) { AddFriendSheet() }
+                .appSheet(isPresented: $isShowingProfile) { ProfileSheet() }
+                .appSheet(item: linkedID) { item in
                     LinkedPersonSheet(profileID: item.id)
                 }
         }

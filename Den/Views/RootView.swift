@@ -97,7 +97,7 @@ struct RootView: View {
         .onChange(of: needsGuideCatchUp, initial: true) { _, needs in
             if needs { guidePending = true }
         }
-        .fullScreenCover(isPresented: $guidePending) {
+        .appFullScreenCover(isPresented: $guidePending) {
             OnboardingGuideView(eggColor: EggColor.of(characterID: characterID) ?? .white) {
                 guidePending = false
                 controller.askForReview(after: .welcome)
@@ -168,7 +168,7 @@ struct RootView: View {
             showsSharedLevelNotice = SharedLevelNotice.levelChanged(totals: CharacterRanking.totals(
                 in: sessions, characterOf: \.characterID, isManual: \.isManual, duration: \.duration))
         }
-        .fullScreenCover(item: $controller.celebration) { celebration in
+        .appFullScreenCover(item: $controller.celebration) { celebration in
             CelebrationView(celebration: celebration) { name in
                 controller.finishCelebration(naming: name, context: modelContext)
             }

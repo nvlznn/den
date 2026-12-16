@@ -42,7 +42,7 @@ struct QRCodeView: View {
         .padding()
         .navigationTitle("QR Code")
         .navigationBarTitleDisplayMode(.inline)
-        .fullScreenCover(isPresented: $isScanning) {
+        .appFullScreenCover(isPresented: $isScanning) {
             QRScannerSheet { text in
                 guard let id = SocialID.profileID(fromLink: text) else { return false }
                 isScanning = false
@@ -50,7 +50,7 @@ struct QRCodeView: View {
                 return true
             }
         }
-        .sheet(item: $scanned) { item in
+        .appSheet(item: $scanned) { item in
             LinkedPersonSheet(profileID: item.id)
         }
     }

@@ -120,7 +120,7 @@ struct RoomInfoSheet: View {
                 }
                 Button("Cancel", role: .cancel) {}
             }
-            .sheet(isPresented: $isTransferring) {
+            .appSheet(isPresented: $isTransferring) {
                 if let room { NewOwnerSheet(room: room) }
             }
             .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {

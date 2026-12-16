@@ -62,10 +62,10 @@ struct RecordsView: View {
                     }
                 }
             }
-            .sheet(isPresented: $isAdding) {
+            .appSheet(isPresented: $isAdding) {
                 RecordSheet()
             }
-            .sheet(item: $editing) { session in
+            .appSheet(item: $editing) { session in
                 RecordSheet(editing: session)
             }
         }

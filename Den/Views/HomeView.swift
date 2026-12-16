@@ -88,13 +88,13 @@ struct HomeView: View {
         } message: {
             Text("The time so far won’t be saved as a record.")
         }
-        .sheet(isPresented: $isChoosingCharacter) {
+        .appSheet(isPresented: $isChoosingCharacter) {
             CharacterSheet(characterID: $characterID)
         }
-        .sheet(isPresented: $isChoosingTag) {
+        .appSheet(isPresented: $isChoosingTag) {
             TagSheet(selectedTagID: $selectedTagID)
         }
-        .sheet(isPresented: $isChoosingDuration) {
+        .appSheet(isPresented: $isChoosingDuration) {
             DurationSheet(minutes: $focusMinutes)
         }
     }

@@ -1,0 +1,94 @@
+import SwiftData
+import SwiftUI
+import Testing
+import UIKit
+@testable import Den
+
+/// 在真正的視窗裡把「角色列表 → Add Egg」兩層 Sheet 彈出來，環境物件跟 `DenApp` 一樣只在最上層提供。
+/// 缺環境物件時 SwiftUI 會直接中止（Mac 上按 Add Egg 閃退過），測試程序死掉就是失敗。
+@Suite(.serialized)
+@MainActor
+struct AddEggSheetPresentationTests {
+    /// 只彈一層：Add Egg 直接當第一層 Sheet。
+    fileprivate struct SingleHarness: View {
+        let library: CharacterLibrary
+        @State private var shown = true
+        @State private var characterID = "mochi"
+
+        var body: some View {
+            Color.clear.appSheet(isPresented: $shown) {
+                AddEggSheet(library: library, selectedCharacterID: $characterID)
+            }
+        }
+    }
+
+    /// 彈兩層：角色列表（第一層）裡再彈 Add Egg，跟 app 裡一樣。
+    fileprivate struct NestedHarness: View {
+        let library: CharacterLibrary
+        @State private var outer = true
+        @State private var inner = true
+        @State private var characterID = "mochi"
+
+        var body: some View {
+            Color.clear
+                .appSheet(isPresented: $outer) {
+                    NavigationStack {
+                        List { Text("Characters") }
+                            .appSheet(isPresented: $inner) {
+                                AddEggSheet(library: library, selectedCharacterID: $characterID)
+                            }
+                    }
+                }
+        }
+    }
+
+    private func window() throws -> UIWindow {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = try #require(scenes.first, "test host has no window scene")
+        if let existing = scene.windows.first { return existing }
+        let created = UIWindow(windowScene: scene)
+        created.makeKeyAndVisible()
+        return created
+    }
+
+    private func present<Content: View>(_ content: (CharacterLibrary) -> Content) async throws {
+        let schema = Schema([FocusSession.self, FocusTag.self, CharacterLibrary.self, FocusContribution.self, EggPurchase.self])
+        let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        var collection = CharacterCollection(shuffledIDs: PetSprites.characters.map(\.id))
+        let free = collection.claimFreeEgg(color: .white)
+        #expect(free != nil)
+        let library = CharacterLibrary(collection: collection)
+        container.mainContext.insert(library)
+        try container.mainContext.save()
+
+        let social = SocialStore()
+        let root = content(library)
+            .environment(EggStore())
+            .environment(social)
+            .environment(RoomStore(social: social))
+            .environment(CommunityFocusStore())
+            .environment(NetworkMonitor())
+            .modelContainer(container)
+
+        let host = UIHostingController(rootView: root)
+        let window = try window()
+        let previous = window.rootViewController
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.rootViewController = previous }
+
+        // 等兩層 Sheet 都彈出來、畫過幾次。
+        try await Task.sleep(for: .seconds(2))
+        #expect(host.presentedViewController != nil)
+    }
+}
+
+extension AddEggSheetPresentationTests {
+    @Test func addEggSheetOpensAsASingleSheet() async throws {
+        try await present { SingleHarness(library: $0) }
+    }
+
+    @Test func addEggSheetOpensInsideTheCharacterSheet() async throws {
+        try await present { NestedHarness(library: $0) }
+    }
+}

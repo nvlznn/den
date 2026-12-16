@@ -60,7 +60,7 @@ struct CharacterSheet: View {
                 Button("Cancel", role: .cancel) {}
                 Button("Save") { saveName() }
             }
-            .sheet(isPresented: $isAddingEgg) {
+            .appSheet(isPresented: $isAddingEgg) {
                 if let library {
                     AddEggSheet(library: library, selectedCharacterID: $characterID)
                 }

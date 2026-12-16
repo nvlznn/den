@@ -16,6 +16,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Mac（Designed for iPad）上，直接 .sheet / .fullScreenCover 出來的畫面拿不到環境物件，會閃退。要用 appSheet / appFullScreenCover。
+      - name: Check sheets carry environment objects
+        run: |
+          if grep -rnE '\.(sheet|fullScreenCover)\(' Den --include='*.swift' \
+              | grep -v -e 'Den/Views/AppPresentation.swift' -e 'Den/Views/PreviewMenu.swift'; then
+            echo "::error::Use appSheet / appFullScreenCover (see Den/Views/AppPresentation.swift)"
+            exit 1
+          fi
+
       - name: Select newest Xcode
         run: |
           XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
