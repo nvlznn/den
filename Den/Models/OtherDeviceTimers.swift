@@ -80,7 +80,7 @@ final class OtherDeviceTimers {
             .max { $0.startedAt < $1.startedAt }
     }
 
-    /// 顯示給別台看的裝置名稱。Mac 上跑的是 iPad 版 app，`UIDevice.model` 會說「iPad」，要改成「Mac」。
+    /// 顯示給別台看的裝置名稱。Mac 上跑的是 iPhone 版 app，`UIDevice.model` 會說「iPad」，要改成「Mac」。
     nonisolated static func deviceModel(uiModel: String, isiOSAppOnMac: Bool) -> String {
         isiOSAppOnMac ? "Mac" : uiModel
     }

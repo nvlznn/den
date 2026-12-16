@@ -8,7 +8,7 @@ struct OtherDeviceTimersTests {
     private let now = Date(timeIntervalSince1970: 1_000_000)
 
     @Test func macReportsMacInsteadOfIPad() {
-        // Mac 上跑的 iPad 版 app，系統回報的型號是 iPad。
+        // Mac 上跑的 iPhone 版 app，系統回報的型號是 iPad。
         #expect(OtherDeviceTimers.deviceModel(uiModel: "iPad", isiOSAppOnMac: true) == "Mac")
         #expect(OtherDeviceTimers.deviceModel(uiModel: "iPad", isiOSAppOnMac: false) == "iPad")
         #expect(OtherDeviceTimers.deviceModel(uiModel: "iPhone", isiOSAppOnMac: false) == "iPhone")
