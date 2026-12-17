@@ -19,7 +19,7 @@ struct ScreenDriver {
     }
 
     func press(_ label: String) async throws {
-        if let alert = top as? UIAlertController { return try await press(label, in: alert) }
+        if top is UIAlertController { return try await pressInAlert(label) }
         let button = try await wait(for: "button “\(label)”") {
             elements(in: top.view).last { $0.accessibilityLabel == label && $0.accessibilityTraits.contains(.button) && !$0.accessibilityTraits.contains(.notEnabled) }
         }
@@ -32,15 +32,33 @@ struct ScreenDriver {
     }
 
     /// 走系統自己的流程，收掉提示和執行動作的先後才會跟真的按一樣。
-    private func press(_ label: String, in alert: UIAlertController) async throws {
-        guard let action = alert.actions.first(where: { $0.title == label }) else {
-            throw Missing(description: "No alert button “\(label)”: \(alert.actions.compactMap(\.title))")
+    private func pressInAlert(_ label: String) async throws {
+        weak var closing: UIAlertController?
+        do {
+            guard let alert = top as? UIAlertController else { throw Missing(description: "No alert") }
+            guard let action = alert.actions.first(where: { $0.title == label }) else {
+                throw Missing(description: "No alert button “\(label)”: \(alert.actions.compactMap(\.title))")
+            }
+            let dismiss = NSSelectorFromString("_dismissWithAction:")
+            try #require(alert.responds(to: dismiss))
+            alert.perform(dismiss, with: action)
+            closing = alert
         }
-        let dismiss = NSSelectorFromString("_dismissWithAction:")
-        try #require(alert.responds(to: dismiss))
-        alert.perform(dismiss, with: action)
-        // 關閉動畫期間手指按不到後面的畫面。
-        _ = try await wait(for: "the alert to close") { alert.presentingViewController == nil ? true : nil }
+        _ = try await wait(for: "the alert to close") { closing == nil ? true : nil }
+        // SwiftUI 下一幀才把「提示關了」寫回狀態；手指不可能比一幀更快按到後面的畫面。
+        await nextFrame()
+    }
+
+    private func nextFrame() async {
+        final class Frame: NSObject {
+            var done: CheckedContinuation<Void, Never>?
+            @objc func tick(_ link: CADisplayLink) { link.invalidate(); done?.resume(); done = nil }
+        }
+        let frame = Frame()
+        await withCheckedContinuation { done in
+            frame.done = done
+            CADisplayLink(target: frame, selector: #selector(Frame.tick)).add(to: .main, forMode: .common)
+        }
     }
 
     /// 按內容有 `text` 的那一列。
