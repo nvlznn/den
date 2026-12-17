@@ -12,6 +12,9 @@ final class TestApp {
     let me: FakePerson
     let container: ModelContainer
     let controller: FocusController
+    /// 跟真的 app 一樣，資料庫一直都在。畫面的 `.task` 還沒收完時資料庫就不見的話，
+    /// 下一個測試一存檔，iOS 26.5 的 SwiftData 會閃退。
+    private static var containers: [ModelContainer] = []
     private let defaults: UserDefaults
     private let eggStore = EggStore(gateway: FakePaymentGateway())
     private let community: CommunityFocusStore
@@ -28,6 +31,7 @@ final class TestApp {
         container = try ModelContainer(
             for: Schema([FocusSession.self, FocusTag.self, CharacterLibrary.self, FocusContribution.self, EggPurchase.self]),
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        Self.containers.append(container)
     }
 
     /// 已經有角色、紀錄、朋友和房間的人。
