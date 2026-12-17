@@ -14,8 +14,8 @@ struct OtherDeviceTimersTests {
         #expect(OtherDeviceTimers.deviceModel(uiModel: "iPhone", isiOSAppOnMac: false) == "iPhone")
     }
 
-    @Test func thisDeviceIsNeverCalledIPadOnAMac() {
-        let timers = OtherDeviceTimers(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+    @Test func thisDeviceIsNeverCalledIPadOnAMac() throws {
+        let timers = OtherDeviceTimers(defaults: try TemporaryDefaults.make())
         #expect(timers.model == (ProcessInfo.processInfo.isiOSAppOnMac ? "Mac" : UIDevice.current.model))
     }
 

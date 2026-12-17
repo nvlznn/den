@@ -9,17 +9,19 @@ final class FakeCommunityDatabase: CommunityDatabase {
 
     private(set) var contributions: [String: Double] = [:]
     var othersSeconds = 0.0
+    private(set) var accountLookups = 0
     var signedIn = true
     var isOffline = false
     /// 傳成功這麼多筆之後就斷線。
     var uploadsBeforeOffline = Int.max
 
-    func isSignedIn() async throws -> Bool {
+    func accountID() async throws -> String? {
         if isOffline { throw Offline() }
-        return signedIn
+        accountLookups += 1
+        return signedIn ? "_me" : nil
     }
 
-    func add(seconds: Double, key: String) async throws {
+    func add(seconds: Double, key: String, accountID: String) async throws {
         if isOffline || uploadsBeforeOffline == 0 { throw Offline() }
         uploadsBeforeOffline -= 1
         if contributions[key] == nil { contributions[key] = seconds }
@@ -39,7 +41,7 @@ struct CommunityFocusTests {
     private var context: ModelContext { container.mainContext }
 
     init() throws {
-        defaults = try #require(UserDefaults(suiteName: "CommunityFocusTests-\(UUID().uuidString)"))
+        defaults = try TemporaryDefaults.make()
         container = try ModelContainer(for: Schema([FocusContribution.self]),
                                        configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
     }
@@ -63,8 +65,11 @@ struct CommunityFocusTests {
         await store.refresh(context: context)
         #expect(store.totalSeconds == 200)
         #expect(try pendingCount() == 0)
+        #expect(database.accountLookups == 1)
         await store.refresh(context: context)
         #expect(database.contributions.count == 2 && store.totalSeconds == 200)
+        // 沒有要傳的就不用查帳號。
+        #expect(database.accountLookups == 1)
     }
 
     @Test func interruptedUploadsContinueNextTime() async throws {
@@ -101,9 +106,9 @@ struct CommunityFocusTests {
     }
 
     @Test func publicIDsAreStableAndSeparatePerAccount() {
-        let id = CloudKitCommunityDatabase.recordName(user: "_amy", key: "k")
-        #expect(id == CloudKitCommunityDatabase.recordName(user: "_amy", key: "k"))
-        #expect(id != CloudKitCommunityDatabase.recordName(user: "_ben", key: "k"))
+        let id = CloudKitCommunityDatabase.recordName(accountID: "_amy", key: "k")
+        #expect(id == CloudKitCommunityDatabase.recordName(accountID: "_amy", key: "k"))
+        #expect(id != CloudKitCommunityDatabase.recordName(accountID: "_ben", key: "k"))
         #expect(id.count == 64 && !id.contains("amy"))
     }
 }

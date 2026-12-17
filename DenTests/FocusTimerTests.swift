@@ -7,8 +7,8 @@ struct FocusTimerTests {
     let defaults: UserDefaults
     let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
-    init() {
-        defaults = UserDefaults(suiteName: "FocusTimerTests-\(UUID().uuidString)")!
+    init() throws {
+        defaults = try TemporaryDefaults.make()
     }
 
     // MARK: 提醒

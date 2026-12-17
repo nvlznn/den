@@ -66,9 +66,12 @@ check_layers() {
 
 # 每個畫面都要在 ScreensOpenTests 裡真的打開過。QRScannerSheet 會跳出相機權限視窗，沒辦法自動測。
 check_screens_are_opened() {
-  local screen missing=
-  for screen in $(grep -rhoE '^struct [A-Za-z0-9]+(View|Sheet|Page|Menu): View' Den/Views --include='*.swift' | sed -E 's/struct (.*): View/\1/'); do
-    [ "$screen" = QRScannerSheet ] || grep -qw "$screen" DenTests/ScreensOpenTests.swift || missing="$missing $screen"
+  local screen screens opened missing=
+  screens=$(grep -rhoE '^struct [A-Za-z0-9]+(View|Sheet|Page|Menu|List): View' Den/Views --include='*.swift' | sed -E 's/struct (.*): View/\1/' || true)
+  [ -n "$screens" ] || fail "No screens found in Den/Views: fix check_screens_are_opened"
+  opened=$(sed -E 's#(^|[[:space:]])//.*$##' DenTests/ScreensOpenTests.swift)
+  for screen in $screens; do
+    [ "$screen" = QRScannerSheet ] || grep -qw "$screen" <<< "$opened" || missing="$missing $screen"
   done
   [ -z "$missing" ] || fail "Open these screens in DenTests/ScreensOpenTests.swift:$missing"
 }
@@ -111,7 +114,7 @@ run_tests() {
 check_coverage() {
   local folder floor percent problems=
   xcrun xccov view --report --json build/TestResults.xcresult > build/coverage.json
-  while read -r folder floor; do
+  while read -r folder floor || [ -n "$folder" ]; do
     percent=$(jq -r --arg folder "/Den/$folder/" '[.targets[] | select(.name == "Den.app") | .files[] | select(.path | contains($folder))]
       | (map(.coveredLines) | add) * 100 / (map(.executableLines) | add) | floor' build/coverage.json)
     echo "Coverage $folder: $percent% (at least $floor%)"

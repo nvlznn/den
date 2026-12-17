@@ -4,14 +4,8 @@ import Testing
 @testable import Den
 
 /// 新手導覽什麼時候出現；以前 iCloud 帶回舊資料的新安裝會整個跳過導覽。
+@MainActor
 struct OnboardingGuideTests {
-    private func freshDefaults() -> UserDefaults {
-        let name = "OnboardingGuideTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
-        return defaults
-    }
-
     private func catchUp(startedEmpty: Bool = true, alreadyStarted: Bool = false, hasLibrary: Bool = true,
                          needsFirstEgg: Bool = false, waitingDone: Bool = true) -> Bool {
         OnboardingGuide.needsCatchUp(startedEmpty: startedEmpty, alreadyStarted: alreadyStarted,
@@ -45,8 +39,8 @@ struct OnboardingGuideTests {
 
     // MARK: - 這台裝置有沒有開始過導覽
 
-    @Test func hasStartedOnlyWhenKeyExists() {
-        let defaults = freshDefaults()
+    @Test func hasStartedOnlyWhenKeyExists() throws {
+        let defaults = try TemporaryDefaults.make()
         #expect(!OnboardingGuide.hasStarted(defaults: defaults))
         defaults.set(true, forKey: OnboardingGuide.key)
         #expect(OnboardingGuide.hasStarted(defaults: defaults))
@@ -57,14 +51,14 @@ struct OnboardingGuideTests {
 
     // MARK: - 舊版更新才提示「Levels Are Now Shared」
 
-    @Test func sharedLevelNoticeSkipsFreshInstalls() {
-        let defaults = freshDefaults()
+    @Test func sharedLevelNoticeSkipsFreshInstalls() throws {
+        let defaults = try TemporaryDefaults.make()
         SharedLevelNotice.prepare(defaults: defaults)
         #expect(!SharedLevelNotice.isPending(defaults: defaults))
     }
 
-    @Test func sharedLevelNoticeIsPendingForUpdates() {
-        let defaults = freshDefaults()
+    @Test func sharedLevelNoticeIsPendingForUpdates() throws {
+        let defaults = try TemporaryDefaults.make()
         defaults.set(false, forKey: OnboardingGuide.key)
         SharedLevelNotice.prepare(defaults: defaults)
         #expect(SharedLevelNotice.isPending(defaults: defaults))
@@ -72,8 +66,8 @@ struct OnboardingGuideTests {
         #expect(!SharedLevelNotice.isPending(defaults: defaults))
     }
 
-    @Test func sharedLevelNoticeDecidesOnlyOnce() {
-        let defaults = freshDefaults()
+    @Test func sharedLevelNoticeDecidesOnlyOnce() throws {
+        let defaults = try TemporaryDefaults.make()
         SharedLevelNotice.prepare(defaults: defaults)
         // 之後選蛋寫入了導覽的 key，下次打開也不會變成「更新」。
         defaults.set(false, forKey: OnboardingGuide.key)

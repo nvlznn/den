@@ -121,6 +121,15 @@ struct FriendFlowTests {
         #expect(cloud.writes == writes)
     }
 
+    /// 檔案還在、另一台裝置正在讀書時重新建立：舊的「讀書中」不能留著，不然會一直顯示到下次變化。
+    @Test func creatingAProfileClearsAnOldTimer() async throws {
+        let amy = try await FakePerson.signedUp("amy", on: cloud)
+        await amy.social.publish(ActiveSession(startedAt: .now, mode: .stopwatch), stats: .empty, characterID: "mochi")
+        let otherDevice = FakePerson("amy", on: cloud)
+        try await otherDevice.social.createProfile(handle: "amy", displayName: "Amy", stats: .empty, characterID: "mochi")
+        #expect(try await amy.database.profiles(ids: ["amy"]).first?.status == FocusStatus())
+    }
+
     @Test func failedPublishIsRetried() async throws {
         let amy = try await FakePerson.signedUp("amy", on: cloud)
         cloud.isOffline = true

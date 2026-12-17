@@ -12,13 +12,13 @@ final class CloudKitCommunityDatabase: CommunityDatabase {
         self.containerID = containerID
     }
 
-    func isSignedIn() async throws -> Bool {
-        try await container.accountStatus() == .available
+    func accountID() async throws -> String? {
+        guard try await container.accountStatus() == .available else { return nil }
+        return try await container.userRecordID().recordName
     }
 
-    func add(seconds: Double, key: String) async throws {
-        let user = try await container.userRecordID()
-        let record = CKRecord(recordType: "FocusContribution", recordID: CKRecord.ID(recordName: Self.recordName(user: user.recordName, key: key)))
+    func add(seconds: Double, key: String, accountID: String) async throws {
+        let record = CKRecord(recordType: "FocusContribution", recordID: CKRecord.ID(recordName: Self.recordName(accountID: accountID, key: key)))
         record["seconds"] = seconds
         do {
             _ = try await container.publicCloudDatabase.save(record)
@@ -28,8 +28,8 @@ final class CloudKitCommunityDatabase: CommunityDatabase {
     }
 
     /// 加上 iCloud 帳號再雜湊：不同人不會撞名，也看不出是誰。
-    static func recordName(user: String, key: String) -> String {
-        SHA256.hash(data: Data((user + ":" + key).utf8)).map { String(format: "%02x", $0) }.joined()
+    static func recordName(accountID: String, key: String) -> String {
+        SHA256.hash(data: Data((accountID + ":" + key).utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     func totalSeconds() async throws -> Double {
@@ -43,6 +43,7 @@ final class CloudKitCommunityDatabase: CommunityDatabase {
                 if seconds.isFinite && seconds > 0 { sum += seconds }
             }
             guard let cursor = page.queryCursor else { return sum }
+            try Task.checkCancellation()
             page = try await database.records(continuingMatchFrom: cursor, desiredKeys: ["seconds"])
         }
     }

@@ -21,7 +21,7 @@ final class TestApp {
     init(me: FakePerson? = nil) throws {
         self.me = me ?? FakePerson("myself", on: FakeSocialCloud())
         cloud = self.me.database.cloud
-        defaults = try #require(UserDefaults(suiteName: "TestApp-\(UUID().uuidString)"))
+        defaults = try TemporaryDefaults.make()
         controller = FocusController(timer: FocusTimer(defaults: defaults), presence: FakeTimerPresence(),
                                      otherDevices: FakeOtherDevices(), defaults: defaults)
         community = CommunityFocusStore(database: FakeCommunityDatabase(), defaults: defaults)

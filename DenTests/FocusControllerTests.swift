@@ -22,7 +22,7 @@ struct FocusControllerTests {
     init() throws {
         let schema = Schema([FocusSession.self, FocusTag.self, CharacterLibrary.self, FocusContribution.self, EggPurchase.self])
         container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
-        defaults = UserDefaults(suiteName: "FocusControllerTests-\(UUID().uuidString)")!
+        defaults = try TemporaryDefaults.make()
         let clock = Date.now
         now = clock
         controller = FocusController(timer: FocusTimer(defaults: defaults), presence: presence,

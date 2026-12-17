@@ -50,8 +50,8 @@ final class SocialStore {
     @ObservationIgnored private let database: any SocialDatabase
     @ObservationIgnored private let memory: any SocialMemory
     @ObservationIgnored private var loading: Task<Void, Never>?
-    @ObservationIgnored private var refreshing: Task<Void, Never>?
-    /// 排在 `refreshing` 後面、還沒開始的那一次。
+    @ObservationIgnored private var lastRefresh: Task<Void, Never>?
+    /// 排在上一次後面、還沒開始的那一次。
     @ObservationIgnored private var nextRefresh: Task<Void, Never>?
     @ObservationIgnored private var lastPublished: ProfileChanges?
     #if DEBUG
@@ -110,14 +110,14 @@ final class SocialStore {
         if isPreview { return }
         #endif
         if let nextRefresh { return await nextRefresh.value }
-        let running = refreshing
+        let previous = lastRefresh
         let task = Task {
-            await running?.value
+            await previous?.value
             nextRefresh = nil
             await loadPeople()
         }
         nextRefresh = task
-        refreshing = task
+        lastRefresh = task
         await task.value
     }
 
@@ -172,9 +172,13 @@ final class SocialStore {
         do {
             guard let id = try await database.currentProfileID() else { throw SaveError.failed }
             try await claim(handle, profileID: id)
-            try await database.saveProfile(id: id, changes: ProfileChanges(handle: handle, displayName: name, characterID: characterID, stats: stats))
+            let published = ProfileChanges(characterID: characterID, stats: stats, status: FocusStatus())
+            var changes = published
+            changes.handle = handle
+            changes.displayName = name
+            try await database.saveProfile(id: id, changes: changes)
             me = FriendProfile(id: id, handle: handle, displayName: name, characterID: characterID, stats: stats)
-            lastPublished = ProfileChanges(characterID: characterID, stats: stats, status: FocusStatus())
+            lastPublished = published
             memory.hasProfile = true
             phase = .ready
         } catch let error as SaveError {
