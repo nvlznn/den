@@ -83,7 +83,7 @@ struct LibraryRefreshTests {
         var collection = library.collection
         _ = collection.hatch(firstID)
         library.collection = collection
-        library.rename(firstID, to: "Pal", context: context)
+        try library.rename(firstID, to: "Pal", context: context)
         let reread = try #require(CharacterLibrary.current(in: ModelContext(container)))
         #expect(reread.collection.name(for: firstID) == "Pal")
     }

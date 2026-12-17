@@ -18,6 +18,7 @@ struct HomeView: View {
     @State private var isChoosingCharacter = false
     @State private var isChoosingTag = false
     @State private var isConfirmingAbort = false
+    @State private var error: String?
     @State private var isChoosingDuration = false
 
     private var timer: FocusTimer { controller.timer }
@@ -88,6 +89,7 @@ struct HomeView: View {
         } message: {
             Text("The time so far won’t be saved as a record.")
         }
+        .errorAlert($error)
         .appSheet(isPresented: $isChoosingCharacter) {
             CharacterSheet(characterID: $characterID)
         }
@@ -175,7 +177,11 @@ struct HomeView: View {
 
                 // 結束不是破壞性操作，用次要樣式，不用紅色。
                 Button {
-                    controller.endTapped(context: modelContext)
+                    do {
+                        try controller.endTapped(context: modelContext)
+                    } catch {
+                        self.error = .couldntSave
+                    }
                 } label: {
                     Text("End")
                         .fontWeight(.bold)

@@ -64,14 +64,14 @@ check_layers() {
   fi
 }
 
-# 每個畫面都要在 ScreensOpenTests 裡真的打開過。QRScannerSheet 會跳出相機權限視窗，沒辦法自動測。
+# 每個畫面都要在 ScreensOpenTests 裡真的打開過。
 check_screens_are_opened() {
   local screen screens opened missing=
   screens=$(grep -rhoE '^struct [A-Za-z0-9]+(View|Sheet|Page|Menu|List): View' Den/Views --include='*.swift' | sed -E 's/struct (.*): View/\1/' || true)
   [ -n "$screens" ] || fail "No screens found in Den/Views: fix check_screens_are_opened"
   opened=$(sed -E 's#(^|[[:space:]])//.*$##' DenTests/ScreensOpenTests.swift)
   for screen in $screens; do
-    [ "$screen" = QRScannerSheet ] || grep -qw "$screen" <<< "$opened" || missing="$missing $screen"
+    grep -qw "$screen" <<< "$opened" || missing="$missing $screen"
   done
   [ -z "$missing" ] || fail "Open these screens in DenTests/ScreensOpenTests.swift:$missing"
 }
@@ -99,6 +99,7 @@ run_tests() {
     -resultBundlePath build/TestResults.xcresult \
     CODE_SIGNING_ALLOWED=NO 2>&1 \
     | tee build/xcodebuild.log \
+    | { grep --line-buffered -vF 'DefaultStore save failed' || true; } \
     | { grep --line-buffered -E '(error|warning: unhandled|✘|✔︎? Suite|Test run|\*\* TEST)' || true; } || status=$?
   if [ -z "$already_booted" ]; then
     xcrun simctl shutdown "$simulator" 2>/dev/null || true

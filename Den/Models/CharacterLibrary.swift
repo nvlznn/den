@@ -38,7 +38,7 @@ final class CharacterLibrary {
                 var generator = SystemRandomNumberGenerator()
                 collection.addToDeck(additions, using: &generator)
                 current.collection = collection
-                try context.save()
+                try context.saveOrRollback()
             }
             return current
         }
@@ -49,35 +49,30 @@ final class CharacterLibrary {
             shuffledIDs: PetSprites.characters.map(\.id).shuffled()
         ))
         context.insert(library)
-        try context.save()
+        try context.saveOrRollback()
         return library
     }
 
     /// 領一顆免費蛋；第一顆領過之後改用朋友數換。領不到回傳 nil，存不進去就還原並丟出錯誤。
     @MainActor
     func claimEgg(color: EggColor, friendCount: Int, context: ModelContext) throws -> String? {
-        let previous = collection
-        var updated = previous
-        let claimed = previous.canClaimFreeEgg
+        var updated = collection
+        let claimed = updated.canClaimFreeEgg
             ? updated.claimFreeEgg(color: color)
             : updated.claimFriendEgg(color: color, friendCount: friendCount)
         guard let claimed else { return nil }
         collection = updated
-        do {
-            try context.save()
-        } catch {
-            collection = previous
-            throw error
-        }
+        try context.saveOrRollback()
         return claimed
     }
 
+    /// 存不進去就維持原本的名字並丟出錯誤。
     @MainActor
-    func rename(_ characterID: String, to name: String, context: ModelContext) {
+    func rename(_ characterID: String, to name: String, context: ModelContext) throws {
         var updated = collection
         updated.rename(characterID, to: name)
         collection = updated
-        try? context.save()
+        try context.saveOrRollback()
     }
 
     @MainActor
@@ -92,7 +87,7 @@ final class CharacterLibrary {
         }
         if updated != collection {
             collection = updated
-            try context.save()
+            try context.saveOrRollback()
         }
     }
 }

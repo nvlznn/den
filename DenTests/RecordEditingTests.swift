@@ -25,7 +25,7 @@ struct RecordEditingTests {
     }
 
     @Test func addedRecordIsManual() throws {
-        RecordEditing.add(startedAt: start, minutes: 25, tagID: work.id, context: context)
+        try RecordEditing.add(startedAt: start, minutes: 25, tagID: work.id, context: context)
         let saved = try #require(try FocusSession.all(in: context).first)
         #expect(saved.isManual)
         #expect(saved.duration == 1500)
@@ -33,41 +33,41 @@ struct RecordEditingTests {
     }
 
     @Test func unknownTagFallsBackToTheFirst() throws {
-        RecordEditing.add(startedAt: start, minutes: 25, tagID: UUID(), context: context)
+        try RecordEditing.add(startedAt: start, minutes: 25, tagID: UUID(), context: context)
         #expect(try FocusSession.all(in: context).first?.tag?.id == study.id)
     }
 
-    @Test func untouchedMinutesKeepTheExactSeconds() {
+    @Test func untouchedMinutesKeepTheExactSeconds() throws {
         let session = record(seconds: 1517, tag: study)
         let later = start.addingTimeInterval(60)
-        RecordEditing.update(session, startedAt: later, minutes: RecordEditing.minutes(of: session), tagID: work.id, context: context)
+        try RecordEditing.update(session, startedAt: later, minutes: RecordEditing.minutes(of: session), tagID: work.id, context: context)
         #expect(session.duration == 1517)
         #expect(session.startedAt == later)
         #expect(session.tagName == "Work")
 
-        RecordEditing.update(session, startedAt: later, minutes: 30, tagID: work.id, context: context)
+        try RecordEditing.update(session, startedAt: later, minutes: 30, tagID: work.id, context: context)
         #expect(session.duration == 1800)
     }
 
-    @Test func recordsLongerThanTheWheelKeepTheirLength() {
+    @Test func recordsLongerThanTheWheelKeepTheirLength() throws {
         let session = record(seconds: 50_000, tag: study)
         #expect(RecordEditing.minutes(of: session) == 720)
-        RecordEditing.update(session, startedAt: start, minutes: 720, tagID: study.id, context: context)
+        try RecordEditing.update(session, startedAt: start, minutes: 720, tagID: study.id, context: context)
         #expect(session.duration == 50_000)
     }
 
-    @Test func deletedTagNameStaysUntilANewTagIsPicked() {
+    @Test func deletedTagNameStaysUntilANewTagIsPicked() throws {
         let session = record(seconds: 600, tag: nil)
         session.tagName = "Gym"
-        RecordEditing.update(session, startedAt: start, minutes: 10, tagID: nil, context: context)
+        try RecordEditing.update(session, startedAt: start, minutes: 10, tagID: nil, context: context)
         #expect(session.tag == nil && session.tagName == "Gym")
 
-        RecordEditing.update(session, startedAt: start, minutes: 10, tagID: work.id, context: context)
+        try RecordEditing.update(session, startedAt: start, minutes: 10, tagID: work.id, context: context)
         #expect(session.tag?.id == work.id && session.tagName == "Work")
     }
 
     @Test func deleteRemovesTheRecord() throws {
-        RecordEditing.delete(record(seconds: 600, tag: study), context: context)
+        try RecordEditing.delete(record(seconds: 600, tag: study), context: context)
         #expect(try FocusSession.all(in: context).isEmpty)
     }
 }

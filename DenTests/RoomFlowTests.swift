@@ -213,7 +213,7 @@ struct RoomFlowTests {
     @Test func leavingIsSeenByEveryone() async throws {
         let amy = try await signUp("amy"), ben = try await signUp("ben")
         let id = try await openRoom(amy, ben)
-        await ben.rooms.leave(try room(id, of: ben))
+        #expect(await ben.rooms.leave(try room(id, of: ben)))
         #expect(ben.rooms.rooms.isEmpty)
         await ben.rooms.load()
         #expect(ben.rooms.rooms.isEmpty)
@@ -228,7 +228,7 @@ struct RoomFlowTests {
         cloud.holdOne(after: 4)
         let reloading = Task { await ben.rooms.reload(id) }
         try await cloud.waitUntilHeld(1)
-        await ben.rooms.leave(try room(id, of: ben))
+        #expect(await ben.rooms.leave(try room(id, of: ben)))
         cloud.releaseOne()
         await reloading.value
         #expect(ben.rooms.rooms.isEmpty && ben.memory.joinedRooms.isEmpty)
@@ -293,6 +293,9 @@ struct RoomFlowTests {
         #expect(await !amy.rooms.transfer(before, to: "ben"))
         #expect(await !amy.rooms.deleteRoom(before))
         #expect(try room(id, of: amy) == before)
+        // 沒離開成就還在房間裡：以前會先消失，下次載入又跑回來。
+        #expect(await !ben.rooms.leave(try room(id, of: ben)))
+        #expect(ben.rooms.rooms.map(\.id) == [id] && ben.memory.joinedRooms[id] != nil)
     }
 
     // MARK: 載入中

@@ -111,7 +111,7 @@ struct RootView: View {
                     legacyEggs: store.legacyEggs, purchases: purchases, sessions: sessions, context: modelContext
                 )
                 if selected != characterID { characterID = selected }
-            } catch { libraryError = String(localized: "Your progress could not be saved. Please reopen Den and try again.") }
+            } catch { libraryError = .couldntSave }
         }
         .task(id: purchaseInput) {
             guard cloudSync.isReady || !libraries.isEmpty else { return }
@@ -135,9 +135,7 @@ struct RootView: View {
             )
         }
         .requestsReview(for: controller)
-        .alert("Unable to Save", isPresented: Binding(get: { libraryError != nil }, set: { if !$0 { libraryError = nil } })) {
-            Button("OK") { libraryError = nil }
-        } message: { Text(libraryError ?? "") }
+        .errorAlert($libraryError)
         .alert("Levels Are Now Shared", isPresented: $showsSharedLevelNotice) {
             Button("OK") {}
         }
@@ -150,7 +148,7 @@ struct RootView: View {
         }
         .appFullScreenCover(item: $controller.celebration) { celebration in
             CelebrationView(celebration: celebration) { name in
-                controller.finishCelebration(naming: name, context: modelContext)
+                try controller.finishCelebration(naming: name, context: modelContext)
             }
         }
         // 等 iCloud 第一次下載完（或沒有 iCloud）才判斷要不要建預設標籤，重新安裝時才不會多一組。

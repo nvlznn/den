@@ -125,6 +125,7 @@ private struct RequestRow: View {
     @Environment(SocialStore.self) private var social
     let person: FriendProfile
     @State private var isWorking = false
+    @State private var error: String?
 
     var body: some View {
         HStack {
@@ -142,7 +143,7 @@ private struct RequestRow: View {
             Button {
                 isWorking = true
                 Task {
-                    _ = await social.sendRequest(to: person.id)
+                    if await !social.sendRequest(to: person.id) { error = .couldntSave }
                     isWorking = false
                 }
             } label: {
@@ -153,6 +154,7 @@ private struct RequestRow: View {
             .buttonBorderShape(.circle)
             .disabled(isWorking)
         }
+        .errorAlert($error)
     }
 }
 
@@ -195,9 +197,7 @@ struct ProfileSetupView: View {
                 .disabled(!canCreate)
             }
         }
-        .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") { error = nil }
-        }
+        .errorAlert($error)
     }
 
     private func create() {
@@ -310,7 +310,7 @@ extension SocialStore.SaveError {
         switch self {
         case .taken: String(localized: "Already taken")
         case .invalid: String(localized: "Not allowed")
-        case .failed: String(localized: "Couldn’t Save")
+        case .failed: String.couldntSave
         }
     }
 }

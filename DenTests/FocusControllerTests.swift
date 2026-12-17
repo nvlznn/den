@@ -43,14 +43,14 @@ struct FocusControllerTests {
     }
 
     /// 從 `minutesAgo` 分鐘前開始計時，然後按 End。
-    private func focus(minutesAgo: Double, tagID: UUID? = nil, character: String? = nil) {
+    private func focus(minutesAgo: Double, tagID: UUID? = nil, character: String? = nil) throws {
         controller.timer.start(.stopwatch, tagID: tagID ?? tag.id, characterID: character ?? characterID,
                                at: now.addingTimeInterval(-minutesAgo * 60))
-        controller.endTapped(context: context)
+        try controller.endTapped(context: context)
     }
 
     @Test func endSavesTheSessionAndCelebrates() throws {
-        focus(minutesAgo: 30)
+        try focus(minutesAgo: 30)
         let saved = try sessions()
         #expect(saved.count == 1)
         #expect(saved.first?.tag?.id == tag.id)
@@ -66,7 +66,7 @@ struct FocusControllerTests {
         #expect(controller.stops == 1 && controller.celebrations == 1)
     }
 
-    @Test func pausingAndEndingKeepAlertsAndLiveActivityInSync() {
+    @Test func pausingAndEndingKeepAlertsAndLiveActivityInSync() throws {
         controller.start(focusMinutes: 25, tag: tag, character: PetSprites.character(id: characterID))
         #expect(presence.shown == controller.timer.active)
         #expect(presence.alerts == controller.timer.active)
@@ -80,7 +80,7 @@ struct FocusControllerTests {
         #expect(presence.alerts?.isPaused == false)
         #expect(presence.tagName == "Study")
 
-        controller.endTapped(context: context)
+        try controller.endTapped(context: context)
         #expect(presence.shown == nil)
         #expect(presence.alerts == nil)
         #expect(otherDevices.published == nil)
@@ -115,7 +115,7 @@ struct FocusControllerTests {
 
     @Test func tooShortSessionsAreDropped() throws {
         controller.timer.start(.stopwatch, tagID: tag.id, characterID: characterID, at: now.addingTimeInterval(-5))
-        controller.endTapped(context: context)
+        try controller.endTapped(context: context)
         #expect(try sessions().isEmpty)
         #expect(controller.celebration == nil)
         #expect(controller.timer.active == nil)
@@ -128,12 +128,12 @@ struct FocusControllerTests {
         #expect(try sessions().isEmpty)
         #expect(controller.celebration == nil)
         // 沒在計時時按 End 什麼都不做。
-        controller.endTapped(context: context)
+        try controller.endTapped(context: context)
         #expect(controller.stops == 1)
     }
 
     @Test func deletedTagFallsBackToTheFirstTag() throws {
-        focus(minutesAgo: 10, tagID: UUID())
+        try focus(minutesAgo: 10, tagID: UUID())
         #expect(try sessions().first?.tag?.id == tag.id)
     }
 
@@ -143,7 +143,7 @@ struct FocusControllerTests {
         let otherEnd = otherStart.addingTimeInterval(900)
         context.insert(FocusSession(startedAt: otherStart, endedAt: otherEnd, tag: tag, characterID: characterID))
         try context.save()
-        focus(minutesAgo: 30)
+        try focus(minutesAgo: 30)
         let saved = try sessions()
         #expect(saved.count == 2)
         // 只存接在另一台紀錄後面的那一段：15 分鐘。
@@ -158,14 +158,14 @@ struct FocusControllerTests {
                                     tag: tag, characterID: characterID))
         try context.save()
 
-        focus(minutesAgo: 20)
+        try focus(minutesAgo: 20)
         let celebration = try #require(controller.celebration)
         #expect(celebration.didHatch)
         #expect(celebration.levelBefore == 0 && celebration.levelAfter == 1)
         #expect(celebration.characterID == characterID)
         #expect(library.collection.displayID(for: characterID) == characterID)
 
-        controller.finishCelebration(naming: "Pal", context: context)
+        try controller.finishCelebration(naming: "Pal", context: context)
         #expect(controller.celebration == nil)
         #expect(library.collection.name(for: characterID) == "Pal")
         #expect(controller.pendingReview == .hatch)
@@ -177,7 +177,7 @@ struct FocusControllerTests {
                                   tag: tag, characterID: characterID, isManual: true)
         context.insert(manual)
         try context.save()
-        focus(minutesAgo: 20)
+        try focus(minutesAgo: 20)
         #expect(controller.celebration?.levelAfter == 0)
         #expect(controller.celebration?.didHatch == false)
     }
@@ -192,10 +192,10 @@ struct FocusControllerTests {
                                     tag: tag, characterID: characterID))
         try context.save()
 
-        focus(minutesAgo: 20)
+        try focus(minutesAgo: 20)
         let celebration = try #require(controller.celebration)
         #expect(celebration.didLevelUp && !celebration.didHatch)
-        controller.finishCelebration(naming: "Ignored", context: context)
+        try controller.finishCelebration(naming: "Ignored", context: context)
         #expect(controller.pendingReview == .levelUp)
         // 沒孵化就不改名。
         #expect(library.collection.name(for: characterID) == PetSprites.character(id: characterID).name)
@@ -219,7 +219,7 @@ struct FocusControllerTests {
         controller.timer.start(.stopwatch, tagID: tag.id, characterID: characterID, at: now.addingTimeInterval(-600))
         controller.changeTag(to: work)
         #expect(controller.timer.active?.tagID == work.id)
-        controller.endTapped(context: context)
+        try controller.endTapped(context: context)
         #expect(try sessions().first?.tag?.id == work.id)
     }
 

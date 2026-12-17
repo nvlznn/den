@@ -14,7 +14,7 @@ enum LibraryRefresh {
         library.collection = collection
         try library.reconcile(purchases: purchases, context: context)
         for session in sessions { FocusContribution.capture(session, context: context) }
-        try context.save()
+        try context.saveOrRollback()
         return selection(current: selectedCharacterID, synced: syncedSelection, ownedIDs: library.collection.ownedIDs)
     }
 

@@ -5,14 +5,15 @@ import SwiftUI
 /// 剛孵化的話，下面的按鈕變成幫新夥伴取名字，預設是原本的名字。
 struct CelebrationView: View {
     let celebration: Celebration
-    /// 關掉畫面；剛孵化時帶著使用者取的名字。
-    let onDone: (_ name: String?) -> Void
+    /// 關掉畫面；剛孵化時帶著使用者取的名字。存不進去會丟錯，畫面留著。
+    let onDone: (_ name: String?) throws -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appearedAt = Date.now
     @State private var showsLevelUp = false
     @State private var isNaming = false
     @State private var name = ""
+    @State private var error: String?
 
     private var character: PetCharacter {
         PetSprites.character(id: celebration.characterID)
@@ -64,7 +65,7 @@ struct CelebrationView: View {
                     name = character.name
                     isNaming = true
                 } else {
-                    onDone(nil)
+                    finish(naming: nil)
                 }
             } label: {
                 Text(celebration.didHatch ? "Name Your New Friend" : "Done")
@@ -90,13 +91,22 @@ struct CelebrationView: View {
                     }
                 }
             Button("Cancel", role: .cancel) {}
-            Button("Save") { onDone(name) }
+            Button("Save") { finish(naming: name) }
         }
+        .errorAlert($error)
         .onAppear {
             withAnimation(.spring(duration: 0.5, bounce: 0.5).delay(0.2)) { showsLevelUp = true }
         }
         .sensoryFeedback(celebration.didLevelUp ? .levelChange : .success, trigger: appearedAt)
         .interactiveDismissDisabled()
+    }
+
+    private func finish(naming name: String?) {
+        do {
+            try onDone(name)
+        } catch {
+            self.error = .couldntSave
+        }
     }
 }
 

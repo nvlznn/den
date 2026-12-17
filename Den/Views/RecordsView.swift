@@ -10,6 +10,7 @@ struct RecordsView: View {
     @State private var range = StatsRange(period: .week, containing: DayBoundary.current.shift(.now))
     @State private var isAdding = false
     @State private var editing: FocusSession?
+    @State private var error: String?
 
     private var days: [DayGroup<FocusSession>] {
         let boundary = DayBoundary(hour: dayStartHour)
@@ -68,6 +69,7 @@ struct RecordsView: View {
             .appSheet(item: $editing) { session in
                 RecordSheet(editing: session)
             }
+            .errorAlert($error)
         }
     }
 
@@ -76,7 +78,11 @@ struct RecordsView: View {
         if editing == session {
             editing = nil
         }
-        RecordEditing.delete(session, context: modelContext)
+        do {
+            try RecordEditing.delete(session, context: modelContext)
+        } catch {
+            self.error = .couldntSave
+        }
     }
 
     private var periodNavigator: some View {

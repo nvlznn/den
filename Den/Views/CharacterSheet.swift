@@ -10,6 +10,7 @@ struct CharacterSheet: View {
     @State private var isAddingEgg = false
     @State private var renamingID: String?
     @State private var newName = ""
+    @State private var error: String?
 
     private var library: CharacterLibrary? { libraries.first }
 
@@ -60,6 +61,7 @@ struct CharacterSheet: View {
                 Button("Cancel", role: .cancel) {}
                 Button("Save") { saveName() }
             }
+            .errorAlert($error)
             .appSheet(isPresented: $isAddingEgg) {
                 if let library {
                     AddEggSheet(library: library, selectedCharacterID: $characterID)
@@ -108,7 +110,11 @@ struct CharacterSheet: View {
 
     private func saveName() {
         guard let renamingID, let library else { return }
-        library.rename(renamingID, to: newName, context: modelContext)
+        do {
+            try library.rename(renamingID, to: newName, context: modelContext)
+        } catch {
+            self.error = .couldntSave
+        }
     }
 }
 

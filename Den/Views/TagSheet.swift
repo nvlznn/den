@@ -15,6 +15,7 @@ struct TagSheet: View {
     @State private var isAdding = false
     @State private var renaming: FocusTag?
     @State private var nameDraft = ""
+    @State private var error: String?
 
     /// 實際生效的選擇。
     private var effectiveSelectedID: UUID? {
@@ -59,7 +60,7 @@ struct TagSheet: View {
                 Button("Cancel", role: .cancel) {}
                 Button("Save") { rename(tag) }
             }
-
+            .errorAlert($error)
         }
     }
 
@@ -116,23 +117,34 @@ struct TagSheet: View {
     private func move(from source: IndexSet, to destination: Int) {
         var reordered = tags
         reordered.move(fromOffsets: source, toOffset: destination)
-        TagMaintenance.reorder(reordered, context: modelContext)
+        saving { try TagMaintenance.reorder(reordered, context: modelContext) }
     }
 
     private func add() {
-        TagMaintenance.add(name: nameDraft, context: modelContext)
+        saving { try TagMaintenance.add(name: nameDraft, context: modelContext) }
     }
 
     private func rename(_ tag: FocusTag) {
-        TagMaintenance.rename(tag, to: nameDraft, context: modelContext)
+        saving { try TagMaintenance.rename(tag, to: nameDraft, context: modelContext) }
     }
 
     private func delete(_ tag: FocusTag) {
         let wasSelected = effectiveSelectedID == tag.id
-        guard let target = TagMaintenance.delete(tag, context: modelContext) else { return }
-        if wasSelected || selectedTagID == tag.id.uuidString {
-            selectedTagID = target.id.uuidString
-            SettingsSync.push(.selectedTagID, target.id.uuidString)
+        let tagID = tag.id.uuidString
+        saving {
+            guard let target = try TagMaintenance.delete(tag, context: modelContext) else { return }
+            if wasSelected || selectedTagID == tagID {
+                selectedTagID = target.id.uuidString
+                SettingsSync.push(.selectedTagID, target.id.uuidString)
+            }
+        }
+    }
+
+    private func saving(_ change: () throws -> Void) {
+        do {
+            try change()
+        } catch {
+            self.error = .couldntSave
         }
     }
 }

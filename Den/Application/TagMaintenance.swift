@@ -38,38 +38,38 @@ enum TagMaintenance {
         return fallbackTag(context: context)
     }
 
-    /// 加在最後面。空白的名稱不處理。
-    static func add(name: String, context: ModelContext) {
+    /// 加在最後面。空白的名稱不處理。新增、改名、排序、刪除存不進去時都維持原樣並丟出錯誤。
+    static func add(name: String, context: ModelContext) throws {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         let last = (try? context.fetch(FetchDescriptor<FocusTag>()))?.map(\.order).max() ?? -1
         context.insert(FocusTag(name: name, order: last + 1))
-        try? context.save()
         // 如果有標籤被刪掉的紀錄原本就叫這個名字，它們歸到新標籤底下。
-        adoptOrphans(context: context)
+        reattachOrphans(context: context)
+        try context.saveOrRollback()
     }
 
     /// 改名，底下的紀錄一起改。空白的名稱不處理。
-    static func rename(_ tag: FocusTag, to name: String, context: ModelContext) {
+    static func rename(_ tag: FocusTag, to name: String, context: ModelContext) throws {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         tag.name = name
         for session in tag.sessions ?? [] { session.tagName = name }
-        try? context.save()
-        adoptOrphans(context: context)
+        reattachOrphans(context: context)
+        try context.saveOrRollback()
     }
 
     /// 照傳進來的順序排。
-    static func reorder(_ tags: [FocusTag], context: ModelContext) {
+    static func reorder(_ tags: [FocusTag], context: ModelContext) throws {
         for (index, tag) in tags.enumerated() { tag.order = index }
-        try? context.save()
+        try context.saveOrRollback()
     }
 
     /// 刪掉標籤。底下的紀錄不搬走，改成記住原本的標籤名稱，所以在紀錄和統計裡仍然顯示原名。
     /// 至少要留一個標籤：只剩一個時什麼都不做、回傳 nil。成功時回傳剩下的第一個標籤，
     /// 給「目前選的標籤就是被刪掉的那個」時改選用。
     @discardableResult
-    static func delete(_ tag: FocusTag, context: ModelContext) -> FocusTag? {
+    static func delete(_ tag: FocusTag, context: ModelContext) throws -> FocusTag? {
         let descriptor = FetchDescriptor<FocusTag>(sortBy: [SortDescriptor(\.order), SortDescriptor(\.name)])
         guard let next = (try? context.fetch(descriptor))?.first(where: { $0.id != tag.id }) else { return nil }
         for session in tag.sessions ?? [] {
@@ -77,15 +77,21 @@ enum TagMaintenance {
             session.tag = nil
         }
         context.delete(tag)
-        try? context.save()
+        try context.saveOrRollback()
         return next
     }
 
     /// 標籤被刪掉的紀錄（孤兒）只記得原本的名字。有同名的標籤時，這些紀錄就歸到它底下。
-    /// 新增標籤、改名、或 iCloud 同步進新標籤之後都會呼叫。
+    /// iCloud 同步進新標籤之後呼叫。在背景整理，存不進去就等下次同步再整理一次，不打擾使用者。
     static func adoptOrphans(context: ModelContext) {
+        if reattachOrphans(context: context) { try? context.saveOrRollback() }
+    }
+
+    /// 只改不存，跟呼叫的人的其他修改一起存。回傳有沒有改到東西。
+    @discardableResult
+    private static func reattachOrphans(context: ModelContext) -> Bool {
         let tagDescriptor = FetchDescriptor<FocusTag>(sortBy: [SortDescriptor(\.order), SortDescriptor(\.name)])
-        guard let tags = try? context.fetch(tagDescriptor), !tags.isEmpty else { return }
+        guard let tags = try? context.fetch(tagDescriptor), !tags.isEmpty else { return false }
 
         var byName: [String: FocusTag] = [:]
         for tag in tags where byName[normalized(tag.name)] == nil {
@@ -93,7 +99,7 @@ enum TagMaintenance {
         }
 
         let orphanDescriptor = FetchDescriptor<FocusSession>(predicate: #Predicate { $0.tag == nil })
-        guard let orphans = try? context.fetch(orphanDescriptor) else { return }
+        guard let orphans = try? context.fetch(orphanDescriptor) else { return false }
 
         var changed = false
         for session in orphans {
@@ -102,9 +108,7 @@ enum TagMaintenance {
             session.tagName = tag.name
             changed = true
         }
-        if changed {
-            try? context.save()
-        }
+        return changed
     }
 
     private static func normalized(_ name: String) -> String {

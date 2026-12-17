@@ -81,7 +81,7 @@ final class EggStore {
             }) else { return nil }
             intent = EggPurchase(color: color, characterID: id)
             context.insert(intent)
-            try context.save()
+            try context.saveOrRollback()
         } catch {
             message = String(localized: "Couldn’t save. No purchase started.")
             return nil
@@ -168,7 +168,7 @@ final class EggStore {
             intent.state = "delivered"
             intent.revoked = transaction.revocationDate != nil
             try library.reconcile(purchases: purchases, context: context)
-            try context.save()
+            try context.saveOrRollback()
             return true
         } catch {
             message = String(localized: "Purchase saved by Apple. Reopen Den to finish.")

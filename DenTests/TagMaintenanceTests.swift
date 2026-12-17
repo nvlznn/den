@@ -50,7 +50,7 @@ struct TagMaintenanceTests {
         let record = session(tag: work)
         try context.save()
 
-        let next = TagMaintenance.delete(work, context: context)
+        let next = try TagMaintenance.delete(work, context: context)
         #expect(next?.id == study.id)
         #expect(record.tag == nil)
         #expect(record.tagName == "Work")
@@ -61,7 +61,7 @@ struct TagMaintenanceTests {
         let only = FocusTag(name: "Study", order: 0)
         context.insert(only)
         try context.save()
-        #expect(TagMaintenance.delete(only, context: context) == nil)
+        #expect(try TagMaintenance.delete(only, context: context) == nil)
         #expect(try tags().count == 1)
     }
 
@@ -113,8 +113,8 @@ struct TagMaintenanceTests {
         orphan.tagName = "Gym"
         try context.save()
 
-        TagMaintenance.add(name: "  Gym ", context: context)
-        TagMaintenance.add(name: "   ", context: context)
+        try TagMaintenance.add(name: "  Gym ", context: context)
+        try TagMaintenance.add(name: "   ", context: context)
         #expect(try tags().map(\.name) == ["Study", "Gym"])
         #expect(try tags().last?.order == 5)
         #expect(orphan.tag?.name == "Gym")
@@ -126,10 +126,10 @@ struct TagMaintenanceTests {
         let record = session(tag: tag)
         try context.save()
 
-        TagMaintenance.rename(tag, to: " Math ", context: context)
+        try TagMaintenance.rename(tag, to: " Math ", context: context)
         #expect(tag.name == "Math")
         #expect(record.tagName == "Math")
-        TagMaintenance.rename(tag, to: " ", context: context)
+        try TagMaintenance.rename(tag, to: " ", context: context)
         #expect(tag.name == "Math")
     }
 
@@ -137,7 +137,7 @@ struct TagMaintenanceTests {
         let a = FocusTag(name: "A", order: 0)
         let b = FocusTag(name: "B", order: 1)
         [a, b].forEach(context.insert)
-        TagMaintenance.reorder([b, a], context: context)
+        try TagMaintenance.reorder([b, a], context: context)
         #expect(try tags().map(\.name) == ["B", "A"])
     }
 }

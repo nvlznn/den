@@ -18,7 +18,7 @@ struct FirstEggView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage(OnboardingGuide.key) private var guidePending = false
     @State private var color: EggColor = .white
-    @State private var saveError = false
+    @State private var error: String?
     @State private var showsRest = false
 
     private var restOpacity: Double { !introducesEgg || showsRest ? 1 : 0 }
@@ -67,9 +67,7 @@ struct FirstEggView: View {
         .onChange(of: eggLanded) { _, landed in
             if landed { withAnimation(.easeOut(duration: 0.35)) { showsRest = true } }
         }
-        .alert("Unable to Save", isPresented: $saveError) {
-            Button("OK", role: .cancel) {}
-        } message: { Text("Please try again.") }
+        .errorAlert($error)
     }
 
     private func choose() {
@@ -79,7 +77,7 @@ struct FirstEggView: View {
             if syncsChoice { SettingsSync.push(.characterID, id) }
             guidePending = true
         } catch {
-            saveError = true
+            self.error = .couldntSave
         }
     }
 }

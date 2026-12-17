@@ -21,17 +21,17 @@ final class TestApp {
     private let cloudSync = CloudSyncMonitor(usesCloud: false, containerID: "")
     private let network = NetworkMonitor()
 
-    init(me: FakePerson? = nil) throws {
+    init(me: FakePerson? = nil, container: ModelContainer? = nil) throws {
         self.me = me ?? FakePerson("myself", on: FakeSocialCloud())
         cloud = self.me.database.cloud
         defaults = try TemporaryDefaults.make()
         controller = FocusController(timer: FocusTimer(defaults: defaults), presence: FakeTimerPresence(),
                                      otherDevices: FakeOtherDevices(), defaults: defaults)
         community = CommunityFocusStore(database: FakeCommunityDatabase(), defaults: defaults)
-        container = try ModelContainer(
+        self.container = try container ?? ModelContainer(
             for: Schema([FocusSession.self, FocusTag.self, CharacterLibrary.self, FocusContribution.self, EggPurchase.self]),
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
-        Self.containers.append(container)
+        Self.containers.append(self.container)
     }
 
     /// 已經有角色、紀錄、朋友和房間的人。

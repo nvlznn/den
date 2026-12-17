@@ -177,14 +177,7 @@ final class FocusTimer {
         defaults.set(try? JSONEncoder().encode(session), forKey: Self.storageKey)
     }
 
-    /// 使用者按下結束。已經過的時間（含倒數之後的超時，不含暫停）照樣算數。
-    func end(at now: Date = .now) -> FinishedSession? {
-        guard let active else { return nil }
-        clear()
-        return active.finished(at: now)
-    }
-
-    /// 丟掉進行中的計時，不留下紀錄。
+    /// 不再計時：紀錄存好了，或使用者放棄這次專注。
     func clear() {
         active = nil
         defaults.removeObject(forKey: Self.storageKey)

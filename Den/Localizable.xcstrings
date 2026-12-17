@@ -1968,16 +1968,6 @@
         }
       }
     },
-    "Please try again." : {
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請再試一次。"
-          }
-        }
-      }
-    },
     "Previous" : {
       "localizations" : {
         "zh-Hant" : {
@@ -2398,16 +2388,6 @@
         }
       }
     },
-    "Unable to Save" : {
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法儲存"
-          }
-        }
-      }
-    },
     "Unavailable" : {
       "localizations" : {
         "zh-Hant" : {
@@ -2574,16 +2554,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的蛋孵化了！"
-          }
-        }
-      }
-    },
-    "Your progress could not be saved. Please reopen Den and try again." : {
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法儲存你的進度。請重新開啟Den後再試一次。"
           }
         }
       }

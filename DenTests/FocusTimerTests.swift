@@ -11,6 +11,11 @@ struct FocusTimerTests {
         defaults = try TemporaryDefaults.make()
     }
 
+    private func end(_ timer: FocusTimer, at date: Date) -> FinishedSession? {
+        defer { timer.clear() }
+        return timer.active?.finished(at: date)
+    }
+
     // MARK: 提醒
 
     @Test func alertDateOnlyForRunningCountdownBeforeItEnds() throws {
@@ -52,7 +57,7 @@ struct FocusTimerTests {
         let timer = FocusTimer(defaults: defaults)
         timer.start(.stopwatch, at: start)
 
-        let finished = try #require(timer.end(at: start.addingTimeInterval(8100)))
+        let finished = try #require(end(timer, at: start.addingTimeInterval(8100)))
         #expect(finished.startedAt == start)
         #expect(finished.duration == 8100)
         #expect(timer.active == nil)
@@ -113,7 +118,7 @@ struct FocusTimerTests {
         let active = try #require(relaunched.active)
         #expect(active.overtimeSeconds(at: openedLater) == 3 * 3600 - 1500)
 
-        let finished = try #require(relaunched.end(at: openedLater))
+        let finished = try #require(end(relaunched, at: openedLater))
         #expect(finished.startedAt == start)
         #expect(finished.duration == 3 * 3600)
         #expect(FocusTimer(defaults: defaults).active == nil)
@@ -124,7 +129,7 @@ struct FocusTimerTests {
         let timer = FocusTimer(defaults: defaults)
         timer.start(.countdown(planned: 1500), at: start)
 
-        let finished = try #require(timer.end(at: start.addingTimeInterval(600)))
+        let finished = try #require(end(timer, at: start.addingTimeInterval(600)))
         #expect(finished.duration == 600)
         #expect(finished.isWorthKeeping)
     }
@@ -133,7 +138,7 @@ struct FocusTimerTests {
         let timer = FocusTimer(defaults: defaults)
         timer.start(.countdown(planned: 1500), at: start)
 
-        let finished = try #require(timer.end(at: start.addingTimeInterval(4000)))
+        let finished = try #require(end(timer, at: start.addingTimeInterval(4000)))
         #expect(finished.endedAt == start.addingTimeInterval(4000))
         #expect(finished.duration == 4000)
     }
@@ -177,7 +182,7 @@ struct FocusTimerTests {
         timer.start(.stopwatch, at: start)
         timer.pause(at: start.addingTimeInterval(600))
         timer.resume(at: start.addingTimeInterval(1800))
-        let finished = try #require(timer.end(at: start.addingTimeInterval(2400)))
+        let finished = try #require(end(timer, at: start.addingTimeInterval(2400)))
         #expect(finished.duration == 1200) // 600 + 600，不含暫停的 1200
     }
 
@@ -185,7 +190,7 @@ struct FocusTimerTests {
         let timer = FocusTimer(defaults: defaults)
         timer.start(.stopwatch, at: start)
         timer.pause(at: start.addingTimeInterval(900))
-        let finished = try #require(timer.end(at: start.addingTimeInterval(9000)))
+        let finished = try #require(end(timer, at: start.addingTimeInterval(9000)))
         #expect(finished.duration == 900)
     }
 
@@ -234,7 +239,7 @@ struct FocusTimerTests {
         let relaunched = FocusTimer(defaults: defaults)
         #expect(relaunched.active?.tagID == tagID)
         #expect(relaunched.active?.characterID == "orb")
-        let finished = try #require(relaunched.end(at: start.addingTimeInterval(9999)))
+        let finished = try #require(end(relaunched, at: start.addingTimeInterval(9999)))
         #expect(finished.tagID == tagID)
         #expect(finished.characterID == "orb")
         #expect(finished.shortened(to: 60).characterID == "orb")
@@ -249,7 +254,7 @@ struct FocusTimerTests {
         let relaunched = FocusTimer(defaults: defaults)
         #expect(relaunched.active?.tagID == second)
         #expect(relaunched.active?.startedAt == start)
-        let finished = try #require(relaunched.end(at: start.addingTimeInterval(600)))
+        let finished = try #require(end(relaunched, at: start.addingTimeInterval(600)))
         #expect(finished.tagID == second)
         #expect(finished.characterID == "orb")
     }

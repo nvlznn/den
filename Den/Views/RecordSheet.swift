@@ -17,6 +17,7 @@ struct RecordSheet: View {
     @State private var tagID: UUID?
     @State private var startedAt: Date
     @State private var minutes: Int
+    @State private var error: String?
 
     init(editing: FocusSession? = nil) {
         self.editing = editing
@@ -66,6 +67,7 @@ struct RecordSheet: View {
                     SheetConfirmButton(action: save)
                 }
             }
+            .errorAlert($error)
             .onAppear {
                 // 新增：預設用目前選的標籤。編輯：用紀錄原本的標籤；它的標籤已被刪掉就維持原名，不改成別的。
                 guard orphanName == nil else { return }
@@ -82,19 +84,26 @@ struct RecordSheet: View {
     }
 
     private func save() {
-        if let editing {
-            RecordEditing.update(editing, startedAt: startedAt, minutes: minutes, tagID: tagID, context: modelContext)
-        } else {
-            RecordEditing.add(startedAt: startedAt, minutes: minutes, tagID: tagID, context: modelContext)
+        do {
+            if let editing {
+                try RecordEditing.update(editing, startedAt: startedAt, minutes: minutes, tagID: tagID, context: modelContext)
+            } else {
+                try RecordEditing.add(startedAt: startedAt, minutes: minutes, tagID: tagID, context: modelContext)
+            }
+            dismiss()
+        } catch {
+            self.error = .couldntSave
         }
-        dismiss()
     }
 
     private func delete() {
-        if let editing {
-            RecordEditing.delete(editing, context: modelContext)
+        guard let editing else { return }
+        do {
+            try RecordEditing.delete(editing, context: modelContext)
+            dismiss()
+        } catch {
+            self.error = .couldntSave
         }
-        dismiss()
     }
 
     /// 預設是 25 分鐘前、對齊到整分。

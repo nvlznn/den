@@ -283,12 +283,21 @@ final class RoomStore {
         invites.removeAll { $0.id == invite.id }
     }
 
-    /// 一般成員離開。房主要先刪房間或轉讓。
-    func leave(_ room: Room) async {
-        guard let myID else { return }
-        try? await database.deleteEntry(roomID: room.id, profileID: myID)
+    /// 一般成員離開。房主要先刪房間或轉讓。沒刪成就還在房間裡。
+    func leave(_ room: Room) async -> Bool {
+        guard let myID else { return false }
+        do {
+            try await database.deleteEntry(roomID: room.id, profileID: myID)
+        } catch {
+            return false
+        }
+        didLeave(room.id)
+        return true
+    }
+
+    private func didLeave(_ roomID: String) {
         departures += 1
-        drop(room.id)
+        drop(roomID)
     }
 
     // MARK: 房主
@@ -297,7 +306,8 @@ final class RoomStore {
         var config = room.config
         config.deleted = true
         guard await ownerSave(config) else { return false }
-        await leave(room)
+        // 房間已經刪掉了，自己的成員紀錄沒清成也不會再出現。
+        if await !leave(room) { didLeave(room.id) }
         return true
     }
 
@@ -312,8 +322,7 @@ final class RoomStore {
             guard (try? await database.deleteLegacyInvites(roomID: room.id, to: pending)) != nil else { return false }
         }
         guard await ownerSave(config) else { return false }
-        await leave(room)
-        return true
+        return await leave(room)
     }
 
     func kick(_ memberID: String, from room: Room) async -> Bool {

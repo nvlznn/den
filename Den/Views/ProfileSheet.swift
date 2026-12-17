@@ -63,9 +63,7 @@ struct ProfileSheet: View {
                 }
                 Button("Cancel", role: .cancel) {}
             }
-            .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") { error = nil }
-            }
+            .errorAlert($error)
         }
     }
 }
@@ -100,9 +98,7 @@ struct EditHandleView: View {
             .disabled(availability != .available || HandleRules.normalize(handle) == current || isSaving)
         }
         .onAppear { handle = current }
-        .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") { error = nil }
-        }
+        .errorAlert($error)
     }
 }
 
@@ -135,9 +131,7 @@ struct EditNameView: View {
             .disabled(HandleRules.problem(displayName: HandleRules.cleanName(name)) != nil || HandleRules.cleanName(name) == current || isSaving)
         }
         .onAppear { name = current }
-        .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") { error = nil }
-        }
+        .errorAlert($error)
     }
 }
 

@@ -107,18 +107,19 @@ final class FocusController {
         presence.syncAlerts(timer.active)
     }
 
-    func endTapped(context: ModelContext) {
-        guard timer.active != nil else { return }
+    /// 不管提早結束、剛好到、還是超時，已經過的時間都照樣存。
+    /// 先存好才結束：存不進去就丟出錯誤，計時繼續，時間不會不見，可以再按一次 End。
+    func endTapped(context: ModelContext) throws {
+        guard let active = timer.active else { return }
+        let saved = try record(active.finished(at: now()), context: context)
         stops += 1
-
-        // 不管提早結束、剛好到、還是超時，已經過的時間都照樣存。
         presence.syncAlerts(nil)
         presence.hide()
-        let finished = timer.end(at: now())
+        timer.clear()
         otherDevices.publish(nil)
-        if let finished {
-            record(finished, context: context)
-        }
+        guard let saved else { return }
+        celebration = saved
+        celebrations += 1
     }
 
     /// 放棄這次專注：不留下任何紀錄，也不顯示慶祝畫面。
@@ -155,19 +156,19 @@ final class FocusController {
 
     // MARK: 存檔
 
-    /// 不到 1 分鐘的直接丟掉，不顯示任何畫面。存好之後顯示慶祝畫面。
-    private func record(_ finished: FinishedSession, context: ModelContext) {
-        guard finished.isWorthKeeping else { return }
+    /// 紀錄和孵化一起存。太短的直接丟掉，回傳 nil；存好回傳要顯示的慶祝畫面。
+    private func record(_ finished: FinishedSession, context: ModelContext) throws -> Celebration? {
+        guard finished.isWorthKeeping else { return nil }
 
         // 等級是玩家的，所有角色共用；時間還是記在陪著專注的這一隻身上。
         let characterID = finished.characterID ?? PetSprites.defaultCharacterID
-        let sessions = (try? FocusSession.all(in: context)) ?? []
+        let sessions = try FocusSession.all(in: context)
 
         // 兩台裝置同時計時時，已經同步進來的紀錄是完整的，這一筆只填剩下的空檔。
         let taken = sessions.filter { !$0.isManual && $0.endedAt > $0.startedAt }
             .map { DateInterval(start: $0.startedAt, end: $0.endedAt) }
         let pieces = finished.fillingGaps(around: taken)
-        guard !pieces.isEmpty else { return }
+        guard !pieces.isEmpty else { return nil }
         let duration = pieces.reduce(0) { $0 + $1.duration }
         let before = Level(totalSeconds: Level.totalSeconds(in: sessions, isManual: \.isManual, duration: \.duration))
 
@@ -183,7 +184,6 @@ final class FocusController {
             context.insert(record)
             FocusContribution.capture(record, context: context)
         }
-        try? context.save()
 
         let after = Level(totalSeconds: before.totalSeconds + duration)
         var didHatch = false
@@ -194,11 +194,11 @@ final class FocusController {
             // 蛋升級就是孵化：只有陪著這次專注的蛋會孵。專注中跨過一級也不會先孵，按 End 才孵。
             didHatch = after.number > before.number && collection.hatch(characterID)
             library.collection = collection
-            try? context.save()
             displayID = collection.displayID(for: characterID)
             name = collection.name(for: characterID)
         }
-        celebration = Celebration(
+        try context.saveOrRollback()
+        return Celebration(
             characterID: displayID,
             duration: duration,
             levelBefore: before.number,
@@ -206,21 +206,20 @@ final class FocusController {
             characterName: name,
             didHatch: didHatch
         )
-        celebrations += 1
     }
 
     /// 關掉慶祝畫面。剛孵化的話順便存使用者取的名字（nil 就是沒取，維持原名）。
-    func finishCelebration(naming name: String?, context: ModelContext) {
-        defer { celebration = nil }
-        if let celebration {
-            if celebration.didHatch {
-                askForReview(after: .hatch)
-            } else if celebration.didLevelUp {
-                askForReview(after: .levelUp)
+    /// 名字存不進去就丟出錯誤，畫面留著，可以再試一次。
+    func finishCelebration(naming name: String?, context: ModelContext) throws {
+        guard let celebration else { return }
+        if celebration.didHatch {
+            if let name, let library = CharacterLibrary.current(in: context) {
+                try library.rename(celebration.characterID, to: name, context: context)
             }
+            askForReview(after: .hatch)
+        } else if celebration.didLevelUp {
+            askForReview(after: .levelUp)
         }
-        guard let celebration, celebration.didHatch, let name,
-              let library = CharacterLibrary.current(in: context) else { return }
-        library.rename(celebration.characterID, to: name, context: context)
+        self.celebration = nil
     }
 }

@@ -169,15 +169,14 @@ private struct InviteRow: View {
             .buttonBorderShape(.circle)
             .disabled(isWorking)
         }
-        .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") { error = nil }
-        }
+        .errorAlert($error)
     }
 }
 
 // MARK: - 開房、加入
 
-private struct RoomFields: View {
+/// 房名和簡介，開房和改房間共用。
+struct RoomFields: View {
     @Binding var name: String
     @Binding var description: String
 
@@ -247,9 +246,7 @@ struct CreateRoomSheet: View {
                     .disabled(!RoomFields.isValid(name: name, description: description) || isSaving)
                 }
             }
-            .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") { error = nil }
-            }
+            .errorAlert($error)
         }
     }
 }
@@ -307,9 +304,7 @@ struct JoinRoomSheet: View {
                     problem = "Unable to Load"
                 }
             }
-            .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") { error = nil }
-            }
+            .errorAlert($error)
         }
         .presentationDetents([.medium])
     }

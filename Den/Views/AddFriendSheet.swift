@@ -82,6 +82,7 @@ struct FriendActionButton: View {
     @Environment(SocialStore.self) private var social
     let person: FriendProfile
     @State private var isSending = false
+    @State private var error: String?
 
     var body: some View {
         if social.friends.contains(where: { $0.id == person.id }) {
@@ -95,12 +96,13 @@ struct FriendActionButton: View {
             Button(isRequest ? "Accept" : "Add") {
                 isSending = true
                 Task {
-                    _ = await social.sendRequest(to: person.id)
+                    if await !social.sendRequest(to: person.id) { error = .couldntSave }
                     isSending = false
                 }
             }
             .buttonStyle(.borderedProminent)
             .disabled(isSending)
+            .errorAlert($error)
         }
     }
 }

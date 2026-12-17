@@ -10,7 +10,7 @@ struct AddEggSheet: View {
     @Environment(SocialStore.self) private var social
     @Query private var purchases: [EggPurchase]
     @State private var color: EggColor = .white
-    @State private var saveError = false
+    @State private var error: String?
 
     private var collection: CharacterCollection { library.collection }
     private var reservedIDs: Set<String> { EggPurchase.reservedIDs(in: purchases, at: .now) }
@@ -97,9 +97,7 @@ struct AddEggSheet: View {
             .alert("Store", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
                 Button("OK") { store.message = nil }
             } message: { Text(store.message ?? "") }
-            .alert("Couldn’t Save", isPresented: $saveError) {
-                Button("OK", role: .cancel) {}
-            } message: { Text("Please try again.") }
+            .errorAlert($error)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -114,7 +112,7 @@ struct AddEggSheet: View {
                 SettingsSync.push(.characterID, id)
                 dismiss()
             } catch {
-                saveError = true
+                self.error = .couldntSave
             }
         }
     }

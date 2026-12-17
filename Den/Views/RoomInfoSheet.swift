@@ -56,7 +56,7 @@ struct RoomInfoSheet: View {
                             .swipeActions {
                                 if isOwner, person.id != social.me?.id {
                                     Button("Remove", role: .destructive) {
-                                        Task { if !(await roomStore.kick(person.id, from: room)) { error = String(localized: "Couldn’t Save") } }
+                                        Task { if !(await roomStore.kick(person.id, from: room)) { error = .couldntSave } }
                                     }
                                 }
                             }
@@ -94,7 +94,7 @@ struct RoomInfoSheet: View {
             .alert("Leave Room?", isPresented: $isConfirmingLeave) {
                 Button("Leave", role: .destructive) {
                     guard let room else { return }
-                    Task { await roomStore.leave(room) }
+                    Task { if !(await roomStore.leave(room)) { error = .couldntSave } }
                 }
                 Button("Cancel", role: .cancel) {}
             }
@@ -109,23 +109,21 @@ struct RoomInfoSheet: View {
             .alert("Delete Room?", isPresented: $isConfirmingDelete) {
                 Button("Delete", role: .destructive) {
                     guard let room else { return }
-                    Task { if !(await roomStore.deleteRoom(room)) { error = String(localized: "Couldn’t Save") } }
+                    Task { if !(await roomStore.deleteRoom(room)) { error = .couldntSave } }
                 }
                 Button("Cancel", role: .cancel) {}
             }
             .alert("Reset QR Code?", isPresented: $isConfirmingReset) {
                 Button("Reset", role: .destructive) {
                     guard let room else { return }
-                    Task { if !(await roomStore.resetQRCode(room)) { error = String(localized: "Couldn’t Save") } }
+                    Task { if !(await roomStore.resetQRCode(room)) { error = .couldntSave } }
                 }
                 Button("Cancel", role: .cancel) {}
             }
             .appSheet(isPresented: $isTransferring) {
                 if let room { NewOwnerSheet(room: room) }
             }
-            .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") { error = nil }
-            }
+            .errorAlert($error)
         }
     }
 }
@@ -206,16 +204,14 @@ struct InviteFriendsView: View {
                     if await roomStore.invite(Array(selected), to: room) {
                         dismiss()
                     } else {
-                        error = String(localized: "Couldn’t Save")
+                        error = .couldntSave
                     }
                 }
             }
             .disabled(selected.isEmpty || isSending)
         }
         .task { await social.refresh() }
-        .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") { error = nil }
-        }
+        .errorAlert($error)
     }
 }
 
@@ -230,16 +226,7 @@ struct EditRoomView: View {
 
     var body: some View {
         Form {
-            Section {
-                TextField("Room Name", text: $name)
-            }
-            Section {
-                TextField("Description", text: $description, axis: .vertical)
-                    .lineLimit(2...4)
-            } footer: {
-                Text(verbatim: "\(description.trimmingCharacters(in: .whitespacesAndNewlines).count)/\(RoomRules.descriptionLength.upperBound)")
-                    .monospacedDigit()
-            }
+            RoomFields(name: $name, description: $description)
         }
         .navigationTitle("Edit Room")
         .toolbar {
@@ -250,19 +237,17 @@ struct EditRoomView: View {
                     if await roomStore.updateInfo(room, name: name, description: description) {
                         dismiss()
                     } else {
-                        error = String(localized: "Not allowed")
+                        error = .couldntSave
                     }
                 }
             }
-            .disabled(isSaving || RoomRules.problem(name: HandleRules.cleanName(name)) != nil)
+            .disabled(isSaving || !RoomFields.isValid(name: name, description: description))
         }
         .onAppear {
             name = room.name
             description = room.config.description
         }
-        .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") { error = nil }
-        }
+        .errorAlert($error)
     }
 }
 
@@ -273,6 +258,7 @@ struct NewOwnerSheet: View {
     @Environment(\.dismiss) private var dismiss
     let room: RoomStore.Room
     @State private var chosen: FriendProfile?
+    @State private var error: String?
 
     var body: some View {
         NavigationStack {
@@ -295,11 +281,12 @@ struct NewOwnerSheet: View {
                 Button("Leave", role: .destructive) {
                     guard let chosen else { return }
                     Task {
-                        if await roomStore.transfer(room, to: chosen.id) { dismiss() }
+                        if await roomStore.transfer(room, to: chosen.id) { dismiss() } else { error = .couldntSave }
                     }
                 }
                 Button("Cancel", role: .cancel) {}
             }
+            .errorAlert($error)
         }
     }
 }

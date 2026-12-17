@@ -63,26 +63,24 @@ struct FriendDetailView: View {
         }
         .alert("Remove Friend?", isPresented: $isConfirmingRemove) {
             Button("Remove", role: .destructive) {
-                Task { if await social.remove(person.id) { dismiss() } else { notice = String(localized: "Couldn’t Save") } }
+                Task { if await social.remove(person.id) { dismiss() } else { notice = .couldntSave } }
             }
             Button("Cancel", role: .cancel) {}
         }
         .alert("Block @\(person.handle)?", isPresented: $isConfirmingBlock) {
             Button("Block", role: .destructive) {
-                Task { if await social.block(person) { dismiss() } else { notice = String(localized: "Couldn’t Save") } }
+                Task { if await social.block(person) { dismiss() } else { notice = .couldntSave } }
             }
             Button("Cancel", role: .cancel) {}
         }
-        .alert(notice ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
-            Button("OK") { notice = nil }
-        }
+        .errorAlert($notice)
     }
 
     private func report(_ reason: ReportReason) {
         Task {
             notice = await social.report(profile.id, reason: reason)
                 ? String(localized: "Reported")
-                : String(localized: "Couldn’t Save")
+                : String.couldntSave
         }
     }
 }
