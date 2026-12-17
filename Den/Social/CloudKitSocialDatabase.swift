@@ -120,8 +120,8 @@ extension CloudKitSocialDatabase: SocialDatabase {
         SocialRecord.edge(from: record, creatorID: creatorID(of: record))
     }
 
-    func saveEdge(_ edge: FriendEdge) async throws {
-        try await save([SocialRecord.edge(edge)])
+    func saveEdge(_ edge: FriendEdge, senderHandle: String) async throws {
+        try await save([SocialRecord.edge(edge, senderHandle: senderHandle)])
     }
 
     func deleteEdge(_ edge: FriendEdge) async throws {
@@ -166,8 +166,8 @@ extension CloudKitSocialDatabase: RoomDatabase {
         SocialRecord.entry(from: record, creatorID: creatorID(of: record))
     }
 
-    func saveEntry(_ entry: RoomMemberEntry) async throws {
-        try await save([SocialRecord.entry(entry)])
+    func saveEntry(_ entry: RoomMemberEntry, notice: RoomNotice) async throws {
+        try await save([SocialRecord.entry(entry, notice: notice)])
     }
 
     func deleteEntry(roomID: String, profileID: String) async throws {
@@ -178,8 +178,8 @@ extension CloudKitSocialDatabase: RoomDatabase {
         try await query(.roomInvite, "to", is: profileID).compactMap { SocialRecord.invite(from: $0, creatorID: creatorID(of: $0)) }
     }
 
-    func saveInvites(_ invites: [RoomInvite]) async throws {
-        try await save(invites.map(SocialRecord.invite))
+    func saveInvites(_ invites: [RoomInvite], senderHandle: String, roomName: String) async throws {
+        try await save(invites.map { SocialRecord.invite($0, senderHandle: senderHandle, roomName: roomName) })
     }
 
     func deleteLegacyInvites(roomID: String, to profileIDs: [String]) async throws {

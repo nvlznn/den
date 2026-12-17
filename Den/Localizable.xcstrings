@@ -31,6 +31,39 @@
         }
       }
     },
+    "@%1$@ invited you to %2$@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%1$@ 邀請你加入 %2$@"
+          }
+        }
+      }
+    },
+    "@%1$@ joined %2$@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%1$@ 加入了 %2$@"
+          }
+        }
+      }
+    },
+    "@%@ added you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@ 加你為好友"
+          }
+        }
+      }
+    },
     "Accept" : {
       "localizations" : {
         "zh-Hant" : {
@@ -311,6 +344,16 @@
         }
       }
     },
+    "Friend Requests" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朋友邀請"
+          }
+        }
+      }
+    },
     "Friends" : {
       "localizations" : {
         "zh-Hant" : {
@@ -451,6 +494,16 @@
         }
       }
     },
+    "New Members" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新成員"
+          }
+        }
+      }
+    },
     "No friends to invite" : {
       "localizations" : {
         "zh-Hant" : {
@@ -517,6 +570,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不能使用"
+          }
+        }
+      }
+    },
+    "Notifications" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知"
+          }
+        }
+      }
+    },
+    "Notifications Are Off" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知已關閉"
           }
         }
       }
@@ -731,6 +804,16 @@
         }
       }
     },
+    "Room Invites" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "房間邀請"
+          }
+        }
+      }
+    },
     "Room Is Full" : {
       "localizations" : {
         "zh-Hant" : {
@@ -757,6 +840,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到房間"
+          }
+        }
+      }
+    },
+    "Room Ownership" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成為房主"
           }
         }
       }
@@ -861,6 +954,16 @@
         }
       }
     },
+    "Timer Ends" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計時結束"
+          }
+        }
+      }
+    },
     "Try Again" : {
       "localizations" : {
         "zh-Hant" : {
@@ -937,6 +1040,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最多只能加入 10 個房間"
+          }
+        }
+      }
+    },
+    "You now own %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你現在是 %@ 的房主"
           }
         }
       }

@@ -12,20 +12,24 @@ final class TestApp {
     let me: FakePerson
     let container: ModelContainer
     let controller: FocusController
+    let presence = FakeTimerPresence()
     /// 跟真的 app 一樣，資料庫一直都在。畫面的 `.task` 還沒收完時資料庫就不見的話，
     /// 下一個測試一存檔，iOS 26.5 的 SwiftData 會閃退。
     private static var containers: [ModelContainer] = []
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     private let eggStore = EggStore(gateway: FakePaymentGateway())
     private let community: CommunityFocusStore
     private let cloudSync = CloudSyncMonitor(usesCloud: false, containerID: "")
     private let network = NetworkMonitor()
+    let subscriptions = FakePushSubscriptions()
+    let permission = FakeNotificationPermission()
+    private(set) lazy var notifications = NotificationSettings(subscriptions: subscriptions, permission: permission, defaults: defaults)
 
     init(me: FakePerson? = nil, container: ModelContainer? = nil) throws {
         self.me = me ?? FakePerson("myself", on: FakeSocialCloud())
         cloud = self.me.database.cloud
         defaults = try TemporaryDefaults.make()
-        controller = FocusController(timer: FocusTimer(defaults: defaults), presence: FakeTimerPresence(),
+        controller = FocusController(timer: FocusTimer(defaults: defaults), presence: presence,
                                      otherDevices: FakeOtherDevices(), defaults: defaults)
         community = CommunityFocusStore(database: FakeCommunityDatabase(), defaults: defaults)
         self.container = try container ?? ModelContainer(
@@ -54,6 +58,7 @@ final class TestApp {
             .environment(me.social)
             .environment(me.rooms)
             .environment(network)
+            .environment(notifications)
             .modelContainer(container)
             .defaultAppStorage(defaults)
     }

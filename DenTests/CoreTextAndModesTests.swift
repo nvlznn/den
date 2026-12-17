@@ -16,21 +16,21 @@ struct CountdownAlertTests {
 
     @Test func countdownAlertsAtPlannedEnd() {
         let session = ActiveSession(startedAt: start, mode: .countdown(planned: 1500))
-        #expect(CountdownAlerts.alertDate(for: session, now: start) == start.addingTimeInterval(1500))
+        #expect(CountdownAlerts.alertDate(for: session, now: start, isOn: true) == start.addingTimeInterval(1500))
     }
 
     @Test func pausesPushTheAlertLater() {
         let session = ActiveSession(startedAt: start, mode: .countdown(planned: 1500), pausedTotal: 120)
-        #expect(CountdownAlerts.alertDate(for: session, now: start) == start.addingTimeInterval(1620))
+        #expect(CountdownAlerts.alertDate(for: session, now: start, isOn: true) == start.addingTimeInterval(1620))
     }
 
     @Test func noAlertWhenPausedStopwatchOrOver() {
-        #expect(CountdownAlerts.alertDate(for: nil, now: start) == nil)
-        #expect(CountdownAlerts.alertDate(for: ActiveSession(startedAt: start, mode: .stopwatch), now: start) == nil)
+        #expect(CountdownAlerts.alertDate(for: nil, now: start, isOn: true) == nil)
+        #expect(CountdownAlerts.alertDate(for: ActiveSession(startedAt: start, mode: .stopwatch), now: start, isOn: true) == nil)
         let paused = ActiveSession(startedAt: start, mode: .countdown(planned: 1500), pausedAt: start.addingTimeInterval(10))
-        #expect(CountdownAlerts.alertDate(for: paused, now: start.addingTimeInterval(20)) == nil)
+        #expect(CountdownAlerts.alertDate(for: paused, now: start.addingTimeInterval(20), isOn: true) == nil)
         let running = ActiveSession(startedAt: start, mode: .countdown(planned: 1500))
-        #expect(CountdownAlerts.alertDate(for: running, now: start.addingTimeInterval(1500)) == nil)
+        #expect(CountdownAlerts.alertDate(for: running, now: start.addingTimeInterval(1500), isOn: true) == nil)
     }
 }
 

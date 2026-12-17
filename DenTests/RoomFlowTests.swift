@@ -159,7 +159,7 @@ struct RoomFlowTests {
         let amy = try await signUp("amy"), ben = try await signUp("ben"), cat = try await signUp("cat")
         let id = try await openRoom(amy, ben)
         // ben 不是房主，自己建了一筆邀請。
-        try await ben.database.saveInvites([RoomInvite(roomID: id, from: "ben", to: "cat")])
+        try await ben.database.saveInvites([RoomInvite(roomID: id, from: "ben", to: "cat")], senderHandle: "ben", roomName: "Library")
         await cat.rooms.load()
         #expect(cat.rooms.invites.isEmpty)
         #expect(await !ben.rooms.invite(["cat"], to: try room(id, of: ben)))

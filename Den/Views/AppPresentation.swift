@@ -16,12 +16,13 @@ struct CarriedEnvironment: DynamicProperty {
     @Environment(SocialStore.self) private var social: SocialStore?
     @Environment(RoomStore.self) private var rooms: RoomStore?
     @Environment(NetworkMonitor.self) private var network: NetworkMonitor?
+    @Environment(NotificationSettings.self) private var notifications: NotificationSettings?
     @Environment(\.modelContext) private var modelContext
 
     /// 在 `body` 裡呼叫：此刻的值，不要等到彈出的內容 closure 才去讀。
     var snapshot: Carried {
         Carried(controller: controller, cloudSync: cloudSync, eggStore: eggStore, community: community,
-                social: social, rooms: rooms, network: network, modelContext: modelContext)
+                social: social, rooms: rooms, network: network, notifications: notifications, modelContext: modelContext)
     }
 }
 
@@ -34,6 +35,7 @@ struct Carried {
     let social: SocialStore?
     let rooms: RoomStore?
     let network: NetworkMonitor?
+    let notifications: NotificationSettings?
     let modelContext: ModelContext
 
     /// 沒有的物件（例如 Preview 只提供一部分）就略過，不會因此中止。
@@ -46,6 +48,7 @@ struct Carried {
             .modifier(Inject(object: social))
             .modifier(Inject(object: rooms))
             .modifier(Inject(object: network))
+            .modifier(Inject(object: notifications))
             .modelContext(modelContext)
     }
 }

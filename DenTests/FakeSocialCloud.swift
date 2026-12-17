@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 @testable import Den
 
@@ -36,6 +37,8 @@ final class FakeSocialCloud {
     }
 
     private(set) var records: [String: Stored] = [:]
+    /// 存成功、會觸發推播的紀錄：app 真的寫給 iCloud 的那份，和它是新建還是修改。
+    private(set) var pushes: [(record: CKRecord, isNew: Bool)] = []
     /// 收到幾個請求、寫進去幾次。
     private(set) var requests = 0
     private(set) var writes = 0
@@ -80,10 +83,12 @@ final class FakeSocialCloud {
         while held < count { try await Task.sleep(for: .milliseconds(2)) }
     }
 
-    func save(_ value: Value, named name: String, as user: String) throws {
+    func save(_ value: Value, named name: String, as user: String, sending record: CKRecord? = nil) throws {
         if let existing = records[name], existing.creator != user || !existing.value.isSameKind(as: value) { throw Failure.permission }
+        let isNew = records[name] == nil
         records[name] = Stored(value: value, creator: user)
         writes += 1
+        if let record { pushes.append((record, isNew)) }
     }
 
     func delete(_ name: String, as user: String) throws {
@@ -174,9 +179,10 @@ extension FakeSocialDatabase: SocialDatabase {
             .compactMap { cloud.records[$0].flatMap(edge) }
     }
 
-    func saveEdge(_ edge: FriendEdge) async throws {
+    func saveEdge(_ edge: FriendEdge, senderHandle: String) async throws {
         try await cloud.arrive()
-        try cloud.save(.edge(edge), named: SocialID.edgeName(from: edge.from, to: edge.to), as: user)
+        try cloud.save(.edge(edge), named: SocialID.edgeName(from: edge.from, to: edge.to), as: user,
+                       sending: SocialRecord.edge(edge, senderHandle: senderHandle))
     }
 
     func deleteEdge(_ edge: FriendEdge) async throws {
@@ -219,7 +225,9 @@ extension FakeSocialDatabase: RoomDatabase {
 
     func saveConfig(_ config: RoomConfig) async throws {
         try await cloud.arrive()
-        try cloud.save(.config(config), named: config.recordName, as: user)
+        var written = config
+        written.creatorID = user
+        try cloud.save(.config(config), named: config.recordName, as: user, sending: SocialRecord.config(written))
     }
 
     func entries(roomID: String, profileIDs: Set<String>) async throws -> [RoomMemberEntry] {
@@ -232,9 +240,10 @@ extension FakeSocialDatabase: RoomDatabase {
         return cloud.query().compactMap(entry).filter { $0.roomID == roomID }
     }
 
-    func saveEntry(_ entry: RoomMemberEntry) async throws {
+    func saveEntry(_ entry: RoomMemberEntry, notice: RoomNotice) async throws {
         try await cloud.arrive()
-        try cloud.save(.entry(entry), named: RoomConfig.memberRecordName(roomID: entry.roomID, profileID: entry.profileID), as: user)
+        try cloud.save(.entry(entry), named: RoomConfig.memberRecordName(roomID: entry.roomID, profileID: entry.profileID), as: user,
+                       sending: SocialRecord.entry(entry, notice: notice))
     }
 
     func deleteEntry(roomID: String, profileID: String) async throws {
@@ -250,9 +259,12 @@ extension FakeSocialDatabase: RoomDatabase {
         }
     }
 
-    func saveInvites(_ invites: [RoomInvite]) async throws {
+    func saveInvites(_ invites: [RoomInvite], senderHandle: String, roomName: String) async throws {
         try await cloud.arrive()
-        for invite in invites { try cloud.save(.invite(invite), named: invite.id, as: user) }
+        for invite in invites {
+            try cloud.save(.invite(invite), named: invite.id, as: user,
+                           sending: SocialRecord.invite(invite, senderHandle: senderHandle, roomName: roomName))
+        }
     }
 
     func deleteLegacyInvites(roomID: String, to profileIDs: [String]) async throws {

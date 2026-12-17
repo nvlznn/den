@@ -19,6 +19,8 @@ struct DenApp: App {
     @State private var social: SocialStore
     @State private var rooms: RoomStore
     @State private var network = NetworkMonitor()
+    @State private var notifications = NotificationSettings(
+        subscriptions: CloudKitPushSubscriptions(containerID: cloudContainerID), permission: SystemNotificationPermission())
     @State private var cloudSync: CloudSyncMonitor
 
     private let modelContainer: ModelContainer
@@ -64,6 +66,7 @@ struct DenApp: App {
                     .environment(social)
                     .environment(rooms)
                     .environment(network)
+                    .environment(notifications)
             }
         }
         .modelContainer(modelContainer)

@@ -16,6 +16,11 @@ struct RootView: View {
     @Environment(CommunityFocusStore.self) private var community
     @Environment(SocialStore.self) private var social
     @Environment(RoomStore.self) private var roomStore
+    @Environment(NotificationSettings.self) private var notifications
+    // 提醒相關的設定（這台改的，或別台同步過來的）：正在倒數的提醒照新設定重排。
+    @AppStorage(NotificationSettings.timerEndsKey) private var timerEnds = true
+    @AppStorage(DenAlarm.modeKey) private var alarmMode = false
+    @AppStorage(CountdownNotifier.ignoreFocusKey) private var ignoreFocus = false
     @AppStorage(DayBoundary.key, store: DayBoundary.store) private var dayStartHour = DayBoundary.defaultHour
     @Query private var sessions: [FocusSession]
     @Query private var purchases: [EggPurchase]
@@ -186,9 +191,17 @@ struct RootView: View {
                     Task {
                         await social.load()
                         await roomStore.load()
+                        // 已經允許通知的人，在這裡補訂閱（不會跳詢問）。
+                        if let target = social.pushTarget { await notifications.syncIfAllowed(target) }
                     }
                 }
             }
+        }
+        // 一開始也會跑一次：只是照目前的設定重排，跟回到前景時一樣。
+        .task(id: [timerEnds, alarmMode, ignoreFocus]) { controller.alertSettingsChanged() }
+        // 封鎖或解除封鎖（包括別台同步過來的）：訂閱跟著排除那些人。
+        .task(id: social.pushTarget) {
+            if let target = social.pushTarget { await notifications.syncIfAllowed(target) }
         }
         // iCloud 同步進來新資料時
         .onReceive(CloudSyncMonitor.remoteChanges.receive(on: RunLoop.main)) { _ in

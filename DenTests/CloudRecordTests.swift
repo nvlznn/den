@@ -61,15 +61,17 @@ struct CloudRecordTests {
 
     @Test func friendEdgeRoundTrip() throws {
         let edge = FriendEdge(from: owner, to: friend)
-        let record = SocialRecord.edge(edge)
+        let record = SocialRecord.edge(edge, senderHandle: "amy")
         #expect(record.recordType == "FriendEdge")
         #expect(record.recordID.recordName == SocialID.edgeName(from: owner, to: friend))
         #expect(SocialRecord.edge(from: record, creatorID: owner) == edge)
         // 兩個方向是兩筆不同的紀錄。
-        #expect(SocialRecord.edge(FriendEdge(from: friend, to: owner)).recordID != record.recordID)
+        #expect(SocialRecord.edge(FriendEdge(from: friend, to: owner), senderHandle: "amy").recordID != record.recordID)
     }
 
     // MARK: - 房間
+
+    private let notice = RoomNotice(senderHandle: "amy", roomName: "Library", notifyTo: "o")
 
     // 加入碼是隨機的，所以只產生一次，每次讀都是同一份。
     private let joinCode = RoomRules.newJoinCode()
@@ -102,7 +104,7 @@ struct CloudRecordTests {
 
     @Test func memberRoundTrip() {
         let entry = RoomMemberEntry(roomID: roomID, profileID: friend, joinCode: "", joinedAt: now)
-        let record = SocialRecord.entry(entry)
+        let record = SocialRecord.entry(entry, notice: notice)
         #expect(record.recordType == "RoomMember")
         #expect(record.recordID.recordName == RoomConfig.memberRecordName(roomID: roomID, profileID: friend))
         #expect(SocialRecord.entry(from: record, creatorID: friend) == entry)
@@ -123,11 +125,11 @@ struct CloudRecordTests {
     @Test func forgedRecordsAreRejected() {
         let creators: [String?] = [friend, nil]
         for creator in creators {
-            #expect(SocialRecord.edge(from: SocialRecord.edge(FriendEdge(from: owner, to: friend)), creatorID: creator) == nil)
+            #expect(SocialRecord.edge(from: SocialRecord.edge(FriendEdge(from: owner, to: friend), senderHandle: "amy"), creatorID: creator) == nil)
             let entry = RoomMemberEntry(roomID: roomID, profileID: owner, joinCode: "", joinedAt: now)
-            #expect(SocialRecord.entry(from: SocialRecord.entry(entry), creatorID: creator) == nil)
+            #expect(SocialRecord.entry(from: SocialRecord.entry(entry, notice: notice), creatorID: creator) == nil)
             let invite = RoomInvite(roomID: roomID, from: owner, to: friend)
-            #expect(SocialRecord.invite(from: SocialRecord.invite(invite), creatorID: creator) == nil)
+            #expect(SocialRecord.invite(from: SocialRecord.invite(invite, senderHandle: "amy", roomName: "Library"), creatorID: creator) == nil)
         }
         #expect(SocialRecord.config(from: SocialRecord.config(config), creatorID: nil) == nil)
     }
@@ -135,7 +137,7 @@ struct CloudRecordTests {
     @Test func inviteDoesNotTakeTheMembersRecordName() {
         // 以前邀請和成員紀錄同名，被邀請的人接受時存不了自己的成員紀錄（Couldn't Save）。
         let sent = RoomInvite(roomID: roomID, from: owner, to: friend)
-        let invite = SocialRecord.invite(sent)
+        let invite = SocialRecord.invite(sent, senderHandle: "amy", roomName: "Library")
         let member = CKRecord.ID(recordName: RoomConfig.memberRecordName(roomID: roomID, profileID: friend))
         #expect(invite.recordID != member)
         #expect(invite.recordID.recordName == RoomConfig.inviteRecordName(roomID: roomID, from: owner, to: friend))
@@ -150,8 +152,8 @@ struct CloudRecordTests {
 
     @Test func newOwnerCanInviteTheSamePerson() {
         // 公開資料庫只有建立者能改紀錄；轉讓後新房主的邀請不能跟舊房主的同名。
-        let fromOld = SocialRecord.invite(RoomInvite(roomID: roomID, from: owner, to: "c"))
-        let fromNew = SocialRecord.invite(RoomInvite(roomID: roomID, from: friend, to: "c"))
+        let fromOld = SocialRecord.invite(RoomInvite(roomID: roomID, from: owner, to: "c"), senderHandle: "amy", roomName: "Library")
+        let fromNew = SocialRecord.invite(RoomInvite(roomID: roomID, from: friend, to: "c"), senderHandle: "amy", roomName: "Library")
         #expect(fromOld.recordID != fromNew.recordID)
     }
 

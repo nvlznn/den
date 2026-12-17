@@ -134,7 +134,7 @@ final class SocialStore {
 
             let edges = try await database.edges(between: myID, and: candidates)
             let graph = FriendGraph.resolve(
-                myID: myID, edges: edges, dismissed: memory.dismissedPeople, blocked: Set(blocked.map(\.id))
+                myID: myID, edges: edges, dismissed: memory.dismissedPeople, blocked: blockedIDs
             )
             let profiles = try await database.profiles(ids: graph.friends.union(graph.incoming))
             // 等待的時候檔案被刪掉了：抓回來的是舊的。
@@ -289,9 +289,14 @@ final class SocialStore {
         return try await person(id: id)
     }
 
+    private var blockedIDs: Set<String> { Set(blocked.map(\.id)) }
+
+    /// 社交通知要送給我、但不收被我封鎖的人的。
+    var pushTarget: PushTarget? { me.map { PushTarget(profileID: $0.id, muted: blockedIDs) } }
+
     /// 用檔案 ID 找人（掃 QR code）。是自己或被我封鎖都回傳 nil；連不上會丟錯。
     func person(id: String) async throws -> FriendProfile? {
-        guard id != me?.id, !blocked.contains(where: { $0.id == id }) else { return nil }
+        guard id != me?.id, !blockedIDs.contains(id) else { return nil }
         return try await database.profiles(ids: [id]).first
     }
 
@@ -299,7 +304,7 @@ final class SocialStore {
     func sendRequest(to id: String) async -> Bool {
         guard let me else { return false }
         do {
-            try await database.saveEdge(FriendEdge(from: me.id, to: id))
+            try await database.saveEdge(FriendEdge(from: me.id, to: id), senderHandle: me.handle)
         } catch {
             return false
         }

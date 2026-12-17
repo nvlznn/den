@@ -23,10 +23,12 @@ struct FocusTimerTests {
         timer.start(.countdown(planned: 600), at: start)
         let running = try #require(timer.active)
 
-        #expect(CountdownAlerts.alertDate(for: running, now: start) == start.addingTimeInterval(600))
-        #expect(CountdownAlerts.alertDate(for: running, now: start.addingTimeInterval(600)) == nil)
-        #expect(CountdownAlerts.alertDate(for: running.pausing(at: start), now: start) == nil)
-        #expect(CountdownAlerts.alertDate(for: nil, now: start) == nil)
+        #expect(CountdownAlerts.alertDate(for: running, now: start, isOn: true) == start.addingTimeInterval(600))
+        #expect(CountdownAlerts.alertDate(for: running, now: start.addingTimeInterval(600), isOn: true) == nil)
+        #expect(CountdownAlerts.alertDate(for: running.pausing(at: start), now: start, isOn: true) == nil)
+        #expect(CountdownAlerts.alertDate(for: nil, now: start, isOn: true) == nil)
+        // 設定裡關掉「Timer Ends」：通知和鬧鐘都不排。
+        #expect(CountdownAlerts.alertDate(for: running, now: start, isOn: false) == nil)
     }
 
     // MARK: 正計時

@@ -24,6 +24,13 @@ enum SocialRecord {
         case roomInvite = "RoomInvite"
     }
 
+    /// 推播用的欄位。訂閱的條件一律是「`notifyTo` 是我」：沒寫的（自己的動作、16.0 以前的紀錄）不會通知。
+    enum Push {
+        static let notifyTo = "notifyTo"
+        static let senderHandle = "senderHandle"
+        static let roomName = "roomName"
+    }
+
     private static func make(_ kind: Kind, _ name: String) -> CKRecord {
         CKRecord(recordType: kind.rawValue, recordID: CKRecord.ID(recordName: name))
     }
@@ -41,10 +48,12 @@ enum SocialRecord {
         return record
     }
 
-    static func edge(_ edge: FriendEdge) -> CKRecord {
+    static func edge(_ edge: FriendEdge, senderHandle: String) -> CKRecord {
         let record = make(.edge, SocialID.edgeName(from: edge.from, to: edge.to))
         record["from"] = edge.from
         record["to"] = edge.to
+        record[Push.notifyTo] = edge.to
+        record[Push.senderHandle] = senderHandle
         return record
     }
 
@@ -118,6 +127,7 @@ enum SocialRecord {
         record["members"] = config.members
         record["banned"] = config.banned
         record["deleted"] = config.deleted ? 1 : 0
+        record[Push.notifyTo] = config.handedOverTo
         return record
     }
 
@@ -140,12 +150,15 @@ enum SocialRecord {
         )
     }
 
-    static func entry(_ entry: RoomMemberEntry) -> CKRecord {
+    static func entry(_ entry: RoomMemberEntry, notice: RoomNotice) -> CKRecord {
         let record = make(.roomMember, RoomConfig.memberRecordName(roomID: entry.roomID, profileID: entry.profileID))
         record["roomID"] = entry.roomID
         record["profileID"] = entry.profileID
         record["joinCode"] = entry.joinCode
         record["joinedAt"] = entry.joinedAt
+        record[Push.notifyTo] = notice.notifyTo
+        record[Push.senderHandle] = notice.senderHandle
+        record[Push.roomName] = notice.roomName
         return record
     }
 
@@ -160,11 +173,14 @@ enum SocialRecord {
         )
     }
 
-    static func invite(_ invite: RoomInvite) -> CKRecord {
+    static func invite(_ invite: RoomInvite, senderHandle: String, roomName: String) -> CKRecord {
         let record = make(.roomInvite, invite.id)
         record["roomID"] = invite.roomID
         record["from"] = invite.from
         record["to"] = invite.to
+        record[Push.notifyTo] = invite.to
+        record[Push.senderHandle] = senderHandle
+        record[Push.roomName] = roomName
         return record
     }
 

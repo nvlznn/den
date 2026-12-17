@@ -113,6 +113,14 @@ struct FocusControllerTests {
         #expect(presence.alerts == controller.timer.active)
     }
 
+    @Test func changingAlertSettingsReschedulesTheRunningCountdown() {
+        controller.start(focusMinutes: 25, tag: tag, character: PetSprites.character(id: characterID))
+        #expect(presence.alertSyncs == 1)
+        controller.alertSettingsChanged()
+        #expect(presence.alertSyncs == 2)
+        #expect(presence.alerts == controller.timer.active)
+    }
+
     @Test func tooShortSessionsAreDropped() throws {
         controller.timer.start(.stopwatch, tagID: tag.id, characterID: characterID, at: now.addingTimeInterval(-5))
         try controller.endTapped(context: context)

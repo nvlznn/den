@@ -16,9 +16,9 @@ enum CountdownAlerts {
         }
     }
 
-    /// 這次計時該在什麼時候提醒；正計時、暫停中、時間已經到了都不提醒。
-    nonisolated static func alertDate(for session: ActiveSession?, now: Date) -> Date? {
-        guard let session, !session.isPaused, let end = session.plannedEnd, end > now else { return nil }
+    /// 這次計時該在什麼時候提醒；設定裡關掉、正計時、暫停中、時間已經到了都不提醒。
+    nonisolated static func alertDate(for session: ActiveSession?, now: Date, isOn: Bool) -> Date? {
+        guard isOn, let session, !session.isPaused, let end = session.plannedEnd, end > now else { return nil }
         return end
     }
 
@@ -26,8 +26,9 @@ enum CountdownAlerts {
         CountdownNotifier.shared.cancel()
         DenAlarm.cancel()
 
+        let isOn = NotificationSettings.isOn(NotificationSettings.timerEndsKey, in: .standard)
         guard let session, case .countdown(let planned) = session.mode,
-              let end = alertDate(for: session, now: .now) else { return }
+              let end = alertDate(for: session, now: .now, isOn: isOn) else { return }
 
         if UserDefaults.standard.bool(forKey: DenAlarm.modeKey), DenAlarm.isAuthorized {
             do {

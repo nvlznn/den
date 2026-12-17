@@ -239,7 +239,8 @@ final class RoomStore {
         )
         do {
             try await database.saveConfig(config)
-            try await database.saveEntry(RoomMemberEntry(roomID: config.roomID, profileID: me.id, joinCode: config.joinCode, joinedAt: .now))
+            try await database.saveEntry(RoomMemberEntry(roomID: config.roomID, profileID: me.id, joinCode: config.joinCode, joinedAt: .now),
+                                         notice: RoomNotice(senderHandle: me.handle, roomName: config.name, notifyTo: nil))
         } catch {
             throw .failed
         }
@@ -259,7 +260,9 @@ final class RoomStore {
             guard let found = try await reader.config(of: link.roomID), !found.deleted else { throw JoinError.notFound }
             guard found.admits(me.id, joinCode: link.joinCode) else { throw JoinError.notAllowed }
             guard try await reader.members(of: found).count < RoomRules.maxMembers else { throw JoinError.full }
-            try await database.saveEntry(RoomMemberEntry(roomID: link.roomID, profileID: me.id, joinCode: link.joinCode, joinedAt: .now))
+            try await database.saveEntry(RoomMemberEntry(roomID: link.roomID, profileID: me.id, joinCode: link.joinCode, joinedAt: .now),
+                                         notice: RoomNotice(senderHandle: me.handle, roomName: found.name,
+                                                              notifyTo: found.ownerID == me.id ? nil : found.ownerID))
             config = found
         } catch let error as JoinError {
             throw error
@@ -357,15 +360,15 @@ final class RoomStore {
 
     /// 邀請朋友：先寫進成員名單（解除封鎖），再送邀請。
     func invite(_ friendIDs: [String], to room: Room) async -> Bool {
-        guard let myID, room.isOwner(myID), !friendIDs.isEmpty else { return false }
+        guard let me = social.me, room.isOwner(me.id), !friendIDs.isEmpty else { return false }
         var config = room.config
         for id in friendIDs where !config.members.contains(id) { config.members.append(id) }
         config.banned.removeAll { friendIDs.contains($0) }
         guard await ownerSave(config) else { return false }
         // 舊邀請佔著對方成員紀錄的名稱；刪不掉不影響存新邀請。
         try? await database.deleteLegacyInvites(roomID: room.id, to: friendIDs)
-        let invites = friendIDs.map { RoomInvite(roomID: room.id, from: myID, to: $0) }
-        let isSent = (try? await database.saveInvites(invites)) != nil
+        let invites = friendIDs.map { RoomInvite(roomID: room.id, from: me.id, to: $0) }
+        let isSent = (try? await database.saveInvites(invites, senderHandle: me.handle, roomName: config.name)) != nil
         // 成員名單已經存了，部分邀請失敗也要更新畫面。
         await reload(room.id)
         return isSent

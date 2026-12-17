@@ -89,6 +89,11 @@ final class FocusController {
         presence.update(active, tagName: nil)
     }
 
+    /// 提醒相關的設定改了（Timer Ends、鬧鐘模式、勿擾）：正在倒數的提醒照新設定重排。
+    func alertSettingsChanged() {
+        presence.syncAlerts(timer.active)
+    }
+
     /// 暫停或繼續。暫停時取消倒數的提醒（時間凍結了），繼續時依剩餘時間重新排。
     func togglePause() {
         guard let active = timer.active else { return }

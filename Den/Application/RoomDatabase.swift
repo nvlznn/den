@@ -16,13 +16,15 @@ protocol RoomDatabase {
     func entries(roomID: String, profileIDs: Set<String>) async throws -> [RoomMemberEntry]
     /// 查詢：這個房間的所有成員紀錄。
     func entries(roomID: String) async throws -> [RoomMemberEntry]
-    func saveEntry(_ entry: RoomMemberEntry) async throws
+    /// `notice` 給房主的推播用；房主自己的成員紀錄不會通知。
+    func saveEntry(_ entry: RoomMemberEntry, notice: RoomNotice) async throws
     func deleteEntry(roomID: String, profileID: String) async throws
 
     /// 查詢：送給他的邀請。
     func invites(to profileID: String) async throws -> [RoomInvite]
     /// 有任何一筆沒存成功就丟錯。
-    func saveInvites(_ invites: [RoomInvite]) async throws
+    /// `senderHandle`、`roomName` 給收到邀請的人的推播用。
+    func saveInvites(_ invites: [RoomInvite], senderHandle: String, roomName: String) async throws
     /// 刪掉 15.0 以前的邀請：它們佔著對方成員紀錄的名稱，對方會加不進來。
     /// 不是自己建的會被拒絕（例如那其實是對方自己的成員紀錄），略過不算失敗；連不上才丟錯。
     func deleteLegacyInvites(roomID: String, to profileIDs: [String]) async throws

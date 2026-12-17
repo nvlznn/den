@@ -4,6 +4,7 @@ import SwiftUI
 /// 「Friends」分頁。第一次打開才建立社交檔案；之後是邀請和朋友列表。
 struct FriendsView: View {
     @Environment(SocialStore.self) private var social
+    @Environment(NotificationSettings.self) private var notifications
     @State private var isAdding = false
     @State private var isShowingProfile = false
 
@@ -40,8 +41,11 @@ struct FriendsView: View {
                     LinkedPersonSheet(profileID: item.id)
                 }
         }
-        // 剛建立檔案時也要載入一次。
-        .task(id: social.me?.id) { await social.load() }
+        // 剛建立檔案時也要載入一次，順便訂閱通知（第一次會問權限）。
+        .task(id: social.me?.id) {
+            await social.load()
+            if let target = social.pushTarget { await notifications.sync(target) }
+        }
     }
 
     /// 有檔案之後才顯示連結帶進來的人；還沒建立的話，建好再跳。

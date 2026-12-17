@@ -3,6 +3,7 @@ import SwiftUI
 /// 我的社交檔案：分享 ID、改 ID 和名稱、封鎖名單、刪除檔案。
 struct ProfileSheet: View {
     @Environment(SocialStore.self) private var social
+    @Environment(NotificationSettings.self) private var notifications
     @Environment(\.dismiss) private var dismiss
     @State private var isConfirmingDelete = false
     @State private var error: String?
@@ -53,11 +54,18 @@ struct ProfileSheet: View {
             .alert("Delete Profile?", isPresented: $isConfirmingDelete) {
                 Button("Delete", role: .destructive) {
                     Task {
+                        // 先取消通知，不然刪掉檔案後就沒人能取消了。
+                        if let target = social.pushTarget, (try? await notifications.clear(target)) == nil {
+                            error = .couldntSave
+                            return
+                        }
                         do throws(SocialStore.SaveError) {
                             try await social.deleteProfile()
                             dismiss()
                         } catch {
                             self.error = error.title
+                            // 檔案還在：把剛取消的通知訂回來。
+                            if let target = social.pushTarget { await notifications.sync(target) }
                         }
                     }
                 }

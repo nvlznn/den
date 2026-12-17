@@ -4,10 +4,17 @@ struct SettingsView: View {
     @Environment(CommunityFocusStore.self) private var community
     @Environment(EggStore.self) private var store
     @Environment(FocusController.self) private var controller
+    @Environment(SocialStore.self) private var social
+    @Environment(NotificationSettings.self) private var notifications
     @AppStorage(LiveActivityAppearance.key) private var appearance = LiveActivityAppearance.default
     @AppStorage(DayBoundary.key, store: DayBoundary.store) private var dayStartHour = DayBoundary.defaultHour
     @AppStorage(CountdownNotifier.ignoreFocusKey) private var ignoreFocus = false
     @AppStorage(DenAlarm.modeKey) private var alarmMode = false
+    @AppStorage(NotificationSettings.timerEndsKey) private var timerEnds = true
+    @AppStorage(NotificationSettings.key(.friendRequests)) private var friendRequests = true
+    @AppStorage(NotificationSettings.key(.roomInvites)) private var roomInvites = true
+    @AppStorage(NotificationSettings.key(.newMembers)) private var newMembers = true
+    @AppStorage(NotificationSettings.key(.roomOwnership)) private var roomOwnership = true
     @State private var showsAlarmDenied = false
     @Environment(\.openURL) private var openURL
     @State private var displayedSeconds: Double?
@@ -34,6 +41,17 @@ struct SettingsView: View {
                 }
             }
         })
+    }
+
+    /// 開關改了：存起來、同步到其他裝置。社交通知再讓 iCloud 的訂閱跟上；倒數的提醒由 `RootView` 重排。
+    private func notificationToggle(_ title: LocalizedStringKey, _ value: Binding<Bool>, syncing key: SettingsSync.Key) -> some View {
+        Toggle(title, isOn: Binding(get: { value.wrappedValue }, set: { isOn in
+            value.wrappedValue = isOn
+            SettingsSync.push(key, isOn)
+            if key != .timerEnds, let target = social.pushTarget {
+                Task { await notifications.sync(target) }
+            }
+        }))
     }
 
     private func openSystemSettings() {
@@ -74,12 +92,31 @@ struct SettingsView: View {
                     } label: {
                         row("Language", value: Text(languageName))
                     }
-                    if DenAlarm.isSupported {
-                        Toggle("Alarm Mode", isOn: alarmModeBinding)
+                }
+                Section("Notifications") {
+                    if notifications.isDenied {
+                        Button {
+                            openSystemSettings()
+                        } label: {
+                            row("Notifications Are Off", value: Text(verbatim: ""))
+                        }
                     }
-                    // 鬧鐘本來就會穿透勿擾，開著鬧鐘模式時這個沒有作用。
-                    Toggle("Ignore Do Not Disturb", isOn: $ignoreFocus)
-                        .disabled(alarmMode && DenAlarm.isSupported)
+                    notificationToggle("Timer Ends", $timerEnds, syncing: .timerEnds)
+                    if timerEnds {
+                        if DenAlarm.isSupported {
+                            Toggle("Alarm Mode", isOn: alarmModeBinding)
+                        }
+                        // 鬧鐘本來就會穿透勿擾，開著鬧鐘模式時這個沒有作用。
+                        Toggle("Ignore Do Not Disturb", isOn: $ignoreFocus)
+                            .disabled(alarmMode && DenAlarm.isSupported)
+                    }
+                    // 社交通知要有社交檔案才收得到。
+                    if social.hasProfileFlag {
+                        notificationToggle("Friend Requests", $friendRequests, syncing: .friendRequests)
+                        notificationToggle("Room Invites", $roomInvites, syncing: .roomInvites)
+                        notificationToggle("New Members", $newMembers, syncing: .newMembers)
+                        notificationToggle("Room Ownership", $roomOwnership, syncing: .roomOwnership)
+                    }
                 }
                 Section {
                     LabeledContent("All Users’ Focus Time") {
@@ -102,6 +139,7 @@ struct SettingsView: View {
             .onAppear { displayedSeconds = community.totalSeconds }
             .onChange(of: dayStartHour) { _, hour in SettingsSync.push(.dayStartHour, hour) }
             .onChange(of: appearance) { _, _ in controller.appearanceChanged() }
+            .task { await notifications.refresh() }
             .alert("Alarms Are Off", isPresented: $showsAlarmDenied) {
                 Button("Settings") { openSystemSettings() }
                 Button("Cancel", role: .cancel) {}

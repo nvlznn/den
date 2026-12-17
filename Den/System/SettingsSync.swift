@@ -1,7 +1,7 @@
 import Foundation
 import WidgetKit
 
-/// 跨裝置（iPhone、iPad、Mac）共用的設定：角色、標籤、時長、換日時間。
+/// 跨裝置（iPhone、iPad、Mac）共用的設定：角色、標籤、時長、換日時間、通知開關。
 ///
 /// 放在 iCloud 的 key-value 存放區，本機的值照舊在 UserDefaults，`@AppStorage` 讀那裡。
 /// 只有使用者自己選的時候才 `push`；app 自動修正的值（例如角色還沒同步過來先暫時用第一隻）
@@ -13,6 +13,12 @@ enum SettingsSync {
         case selectedTagID
         case focusMinutes
         case dayStartHour
+        // 通知開關：社交通知的訂閱跟著 iCloud 帳號，所以每台裝置要顯示一樣的開關。
+        case timerEnds = "notifyTimerEnds"
+        case friendRequests = "notifyFriendRequests"
+        case roomInvites = "notifyRoomInvites"
+        case newMembers = "notifyNewMembers"
+        case roomOwnership = "notifyRoomOwnership"
 
         /// 換日時間放 App Group，Widget 才讀得到。
         var store: UserDefaults {

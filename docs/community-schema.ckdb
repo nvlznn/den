@@ -38,6 +38,8 @@ DEFINE SCHEMA
         "___recordID" REFERENCE QUERYABLE,
         "from" STRING QUERYABLE,
         "to" STRING QUERYABLE,
+        notifyTo STRING QUERYABLE,
+        senderHandle STRING,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"
@@ -53,6 +55,8 @@ DEFINE SCHEMA
         GRANT CREATE TO "_icloud"
     );
 
+    // 社交通知：`notifyTo` 是要通知的人（訂閱條件），`senderHandle`、`roomName` 是通知裡的字。
+
     // 讀書房間（公開資料庫）。拆法見 Den/Core/RoomModels.swift 開頭。
     RECORD TYPE RoomConfig (
         "___recordID" REFERENCE QUERYABLE,
@@ -65,6 +69,7 @@ DEFINE SCHEMA
         members LIST<STRING>,
         banned LIST<STRING>,
         deleted INT64,
+        notifyTo STRING QUERYABLE,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"
@@ -76,6 +81,9 @@ DEFINE SCHEMA
         profileID STRING QUERYABLE,
         joinCode STRING,
         joinedAt TIMESTAMP,
+        notifyTo STRING QUERYABLE,
+        senderHandle STRING,
+        roomName STRING,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"
@@ -84,8 +92,11 @@ DEFINE SCHEMA
     RECORD TYPE RoomInvite (
         "___recordID" REFERENCE QUERYABLE,
         roomID STRING,
-        "from" STRING,
+        "from" STRING QUERYABLE,
         "to" STRING QUERYABLE,
+        notifyTo STRING QUERYABLE,
+        senderHandle STRING,
+        roomName STRING,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"

@@ -79,10 +79,13 @@ struct RoomConfig: Hashable, Sendable {
 
     var recordName: String { Self.recordName(roomID: roomID, version: version, creatorID: creatorID) }
 
+    /// 這一版是轉讓：前房主寫的、房主欄位已經是別人。新房主接手後寫的版本不算。
+    var handedOverTo: String? { ownerID != creatorID ? ownerID : nil }
+
     /// 轉讓之後，新房主會寫的下一版的紀錄名稱（固定的，可以直接用 ID 讀，不用查詢）。沒轉讓就是 nil。
     var successorRecordName: String? {
-        guard ownerID != creatorID else { return nil }
-        return Self.recordName(roomID: roomID, version: version + 1, creatorID: ownerID)
+        guard let next = handedOverTo else { return nil }
+        return Self.recordName(roomID: roomID, version: version + 1, creatorID: next)
     }
 
     /// 房主同步名單：只加人、不刪人。查詢有延遲，這次沒查到的人不代表離開了；刪人只能靠「移除」。
