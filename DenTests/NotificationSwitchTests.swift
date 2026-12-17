@@ -1,8 +1,9 @@
 import SwiftUI
 import Testing
+import UIKit
 @testable import Den
 
-/// 設定頁的通知開關：真的按下去，iCloud 的訂閱跟著變。按開關會寫 iCloud 的設定同步，所以不在 Mac 上跑。
+/// 設定 › Notifications 的開關：真的按下去，iCloud 的訂閱跟著變。按開關會寫 iCloud 的設定同步，所以不在 Mac 上跑。
 @Suite(.serialized, .enabled(if: !ProcessInfo.processInfo.isiOSAppOnMac))
 @MainActor
 struct NotificationSwitchTests {
@@ -13,6 +14,7 @@ struct NotificationSwitchTests {
         #expect(app.subscriptions.current[app.me.id] == Set(SocialNotice.allCases))
         try await app.show(SettingsView()) { window in
             let screen = ScreenDriver(window)
+            try await screen.press("Notifications")
             try await screen.press("Friend Requests")
             _ = try await screen.wait(for: "the subscription to go") {
                 app.subscriptions.current[app.me.id] == [.roomInvites, .newMembers, .roomOwnership] ? true : nil
@@ -28,6 +30,7 @@ struct NotificationSwitchTests {
         let app = try TestApp()
         try await app.show(SettingsView()) { window in
             let screen = ScreenDriver(window)
+            try await screen.press("Notifications")
             _ = try await screen.wait(for: "Timer Ends") { screen.isShowing("Timer Ends") ? true : nil }
             #expect(!screen.isShowing("Friend Requests"))
         }
@@ -48,6 +51,19 @@ struct NotificationSwitchTests {
             _ = try await screen.wait(for: "amy to be muted") {
                 app.subscriptions.muted[app.me.id] == [amy.id] ? true : nil
             }
+        }
+    }
+
+    /// 去系統設定打開通知再回來：「Notifications Are Off」馬上消失。
+    @Test func offRowGoesAwayAfterAllowingInSystemSettings() async throws {
+        let app = try TestApp()
+        app.permission.state = .denied
+        try await app.show(NavigationStack { NotificationsView() }) { window in
+            let screen = ScreenDriver(window)
+            _ = try await screen.wait(for: "the off row") { screen.isShowing("Notifications Are Off") ? true : nil }
+            app.permission.state = .allowed
+            NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+            _ = try await screen.wait(for: "the off row to go") { screen.isShowing("Notifications Are Off") ? nil : true }
         }
     }
 

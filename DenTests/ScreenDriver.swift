@@ -118,6 +118,8 @@ struct ScreenDriver {
         var seen: Set<ObjectIdentifier> = []
         func walk(_ object: NSObject) -> [NSObject] {
             guard seen.insert(ObjectIdentifier(object)).inserted else { return [] }
+            // 看不到的不算：列表會把移除的格子藏起來留著重用。
+            if let view = object as? UIView, view.isHidden || view.alpha == 0 { return [] }
             let children = (object.accessibilityElements as? [NSObject] ?? []) + ((object as? UIView)?.subviews ?? [])
             return [object] + children.flatMap(walk)
         }

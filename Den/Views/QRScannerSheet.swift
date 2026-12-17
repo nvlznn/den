@@ -46,9 +46,7 @@ struct QRScannerSheet: View {
                     ContentUnavailableView {
                         Label("Camera Unavailable", systemImage: "camera")
                     } actions: {
-                        Button("Settings") {
-                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                        }
+                        Button("Settings") { openURL.appSettings() }
                     }
                 }
             }
