@@ -304,7 +304,10 @@ final class SocialStore {
     func sendRequest(to id: String) async -> Bool {
         guard let me else { return false }
         do {
-            try await database.saveEdge(FriendEdge(from: me.id, to: id), senderHandle: me.handle)
+            // 對方已經加過我（包括我拒絕過、或清單還沒載入）：這次是接受。用 iCloud 上的為準。
+            let theirs = try await database.edges(between: me.id, and: [id]).contains { $0.from == id }
+            let notice = FriendNotice(senderHandle: me.handle, accepts: theirs)
+            try await database.saveEdge(FriendEdge(from: me.id, to: id), notice: notice)
         } catch {
             return false
         }

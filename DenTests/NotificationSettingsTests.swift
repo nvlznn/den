@@ -27,7 +27,7 @@ struct NotificationSettingsTests {
         await settings.sync(me)
         defaults.set(false, forKey: NotificationSettings.key(.newMembers))
         await settings.sync(me)
-        #expect(subscriptions.current["me"] == [.friendRequests, .roomInvites, .roomOwnership])
+        #expect(subscriptions.current["me"] == [.friendRequests, .friendAccepts, .roomInvites, .roomOwnership])
     }
 
     @Test func offlineSyncIsRetriedNextTime() async {
@@ -65,7 +65,7 @@ struct NotificationSettingsTests {
         defaults.set(false, forKey: NotificationSettings.key(.roomInvites))
         await settings.sync(me)
         await first
-        #expect(subscriptions.current["me"] == [.friendRequests, .roomOwnership])
+        #expect(subscriptions.current["me"] == [.friendRequests, .friendAccepts, .roomOwnership])
     }
 
     @Test func deletingTheProfileUnsubscribesEverything() async throws {

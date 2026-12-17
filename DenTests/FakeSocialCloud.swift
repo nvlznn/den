@@ -179,10 +179,10 @@ extension FakeSocialDatabase: SocialDatabase {
             .compactMap { cloud.records[$0].flatMap(edge) }
     }
 
-    func saveEdge(_ edge: FriendEdge, senderHandle: String) async throws {
+    func saveEdge(_ edge: FriendEdge, notice: FriendNotice) async throws {
         try await cloud.arrive()
         try cloud.save(.edge(edge), named: SocialID.edgeName(from: edge.from, to: edge.to), as: user,
-                       sending: SocialRecord.edge(edge, senderHandle: senderHandle))
+                       sending: SocialRecord.edge(edge, notice: notice))
     }
 
     func deleteEdge(_ edge: FriendEdge) async throws {

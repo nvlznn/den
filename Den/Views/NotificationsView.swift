@@ -9,6 +9,7 @@ struct NotificationsView: View {
     @AppStorage(DenAlarm.modeKey) private var alarmMode = false
     @AppStorage(NotificationSettings.timerEndsKey) private var timerEnds = true
     @AppStorage(NotificationSettings.key(.friendRequests)) private var friendRequests = true
+    @AppStorage(NotificationSettings.key(.friendAccepts)) private var friendAccepts = true
     @AppStorage(NotificationSettings.key(.roomInvites)) private var roomInvites = true
     @AppStorage(NotificationSettings.key(.newMembers)) private var newMembers = true
     @AppStorage(NotificationSettings.key(.roomOwnership)) private var roomOwnership = true
@@ -61,6 +62,7 @@ struct NotificationsView: View {
             if social.hasProfileFlag {
                 Section {
                     notificationToggle("Friend Requests", $friendRequests, syncing: .friendRequests)
+                    notificationToggle("Accepted Requests", $friendAccepts, syncing: .friendAccepts)
                     notificationToggle("Room Invites", $roomInvites, syncing: .roomInvites)
                     notificationToggle("New Members", $newMembers, syncing: .newMembers)
                     notificationToggle("Room Ownership", $roomOwnership, syncing: .roomOwnership)

@@ -53,13 +53,24 @@
         }
       }
     },
-    "@%@ added you" : {
+    "@%@ accepted your friend request" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@%@ 加你為好友"
+            "value" : "@%@ 接受了你的好友邀請"
+          }
+        }
+      }
+    },
+    "@%@ sent you a friend request" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@ 送出好友邀請"
           }
         }
       }
@@ -70,6 +81,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接受"
+          }
+        }
+      }
+    },
+    "Accepted Requests" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀請被接受"
           }
         }
       }

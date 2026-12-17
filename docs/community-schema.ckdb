@@ -40,6 +40,7 @@ DEFINE SCHEMA
         "to" STRING QUERYABLE,
         notifyTo STRING QUERYABLE,
         senderHandle STRING,
+        accepts INT64 QUERYABLE,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"

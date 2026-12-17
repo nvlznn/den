@@ -37,10 +37,21 @@ struct PushNoticeTests {
     @Test func addingAFriendTellsThemAndAcceptingTellsYouBack() async throws {
         let amy = try await signUp("amy"), ben = try await signUp("ben")
         #expect(await amy.social.sendRequest(to: ben.id))
-        #expect(pushes(to: ben) == ["@amy added you"])
+        #expect(pushes(to: ben) == ["@amy sent you a friend request"])
         #expect(pushes(to: amy).isEmpty)
         #expect(await ben.social.sendRequest(to: amy.id))
-        #expect(pushes(to: amy) == ["@ben added you"])
+        #expect(pushes(to: amy) == ["@ben accepted your friend request"])
+    }
+
+    /// 拒絕過再自己加回去：兩邊直接成為朋友，對方收到的是「接受」。
+    @Test func addingSomeoneYouDeclinedAcceptsThem() async throws {
+        let amy = try await signUp("amy"), ben = try await signUp("ben")
+        #expect(await amy.social.sendRequest(to: ben.id))
+        await ben.social.load()
+        ben.social.decline(amy.id)
+        let start = cloud.pushes.count
+        #expect(await ben.social.sendRequest(to: amy.id))
+        #expect(pushes(to: amy, since: start) == ["@ben accepted your friend request"])
     }
 
     @Test func roomInviteJoinAndHandover() async throws {
@@ -74,7 +85,7 @@ struct PushNoticeTests {
         #expect(pushes(to: ben, since: takeover).isEmpty && pushes(to: amy, since: takeover).isEmpty)
     }
 
-    /// 16.0 以前寫的紀錄沒有 `notifyTo`，不會通知（不然會跳出沒有名字的「@ added you」）。
+    /// 16.0 以前寫的紀錄沒有 `notifyTo`，不會通知（不然會跳出沒有名字的「@ sent you a friend request」）。
     @Test func recordsFromOlderVersionsNeverNotify() {
         let old = CKRecord(recordType: SocialRecord.Kind.edge.rawValue, recordID: CKRecord.ID(recordName: "amy_ben"))
         old["from"] = "amy"

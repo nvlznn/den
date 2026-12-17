@@ -32,7 +32,7 @@ extension SocialNotice {
 
     var recordKind: SocialRecord.Kind {
         switch self {
-        case .friendRequests: .edge
+        case .friendRequests, .friendAccepts: .edge
         case .roomInvites: .roomInvite
         case .newMembers: .roomMember
         case .roomOwnership: .roomConfig
@@ -47,7 +47,7 @@ extension SocialNotice {
     /// 誰造成這筆紀錄：被封鎖的人就不通知。轉讓房主的紀錄沒有前房主的欄位。
     var senderField: String? {
         switch self {
-        case .friendRequests, .roomInvites: "from"
+        case .friendRequests, .friendAccepts, .roomInvites: "from"
         case .newMembers: "profileID"
         case .roomOwnership: nil
         }
@@ -56,7 +56,8 @@ extension SocialNotice {
     /// 通知文字（Localizable 的鍵）和依序填進去的欄位。
     var alert: (key: String, fields: [String]) {
         switch self {
-        case .friendRequests: ("@%@ added you", [SocialRecord.Push.senderHandle])
+        case .friendRequests: ("@%@ sent you a friend request", [SocialRecord.Push.senderHandle])
+        case .friendAccepts: ("@%@ accepted your friend request", [SocialRecord.Push.senderHandle])
         case .roomInvites: ("@%1$@ invited you to %2$@", [SocialRecord.Push.senderHandle, SocialRecord.Push.roomName])
         case .newMembers: ("@%1$@ joined %2$@", [SocialRecord.Push.senderHandle, SocialRecord.Push.roomName])
         case .roomOwnership: ("You now own %@", ["name"])
@@ -80,9 +81,18 @@ extension SocialNotice {
 
     func predicate(for target: PushTarget) -> NSPredicate {
         let toMe = NSPredicate(format: "%K == %@", SocialRecord.Push.notifyTo, target.profileID)
-        guard let senderField, !target.muted.isEmpty else { return toMe }
         // 用一串 `!=`：iCloud 的訂閱條件明確支援這種寫法，`NOT IN` 沒有保證。
-        let notMuted = target.muted.sorted().map { NSPredicate(format: "%K != %@", senderField, $0) }
-        return NSCompoundPredicate(andPredicateWithSubpredicates: [toMe] + notMuted)
+        let notMuted = senderField.map { field in target.muted.sorted().map { NSPredicate(format: "%K != %@", field, $0) } } ?? []
+        let all = [toMe] + kindFilter + notMuted
+        return all.count == 1 ? toMe : NSCompoundPredicate(andPredicateWithSubpredicates: all)
+    }
+
+    /// 邀請和接受寫在同一種紀錄上，用 `accepts` 分開。
+    private var kindFilter: [NSPredicate] {
+        switch self {
+        case .friendRequests: [NSPredicate(format: "%K == 0", SocialRecord.Push.accepts)]
+        case .friendAccepts: [NSPredicate(format: "%K == 1", SocialRecord.Push.accepts)]
+        case .roomInvites, .newMembers, .roomOwnership: []
+        }
     }
 }

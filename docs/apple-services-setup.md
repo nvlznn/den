@@ -157,14 +157,14 @@ World Read 也包含登入者；只有 Creator 可修改自己建立的紀錄。
 
 別人寫入「`notifyTo` 是我」的紀錄時，iCloud 直接推播（`Den/Social/CloudKitPushSubscriptions.swift`）。四種紀錄多了這些欄位：
 
-| 類型 | 新欄位（都是 STRING） |
+| 類型 | 新欄位（沒寫型別的是 STRING） |
 |---|---|
-| `FriendEdge` | `notifyTo`、`senderHandle` |
+| `FriendEdge` | `notifyTo`、`senderHandle`、`accepts`（INT64：1 是接受邀請，0 是新邀請） |
 | `RoomInvite` | `notifyTo`、`senderHandle`、`roomName` |
 | `RoomMember` | `notifyTo`、`senderHandle`、`roomName` |
 | `RoomConfig` | `notifyTo` |
 
 1. [CloudKit Console](https://icloud.developer.apple.com/) → **iCloud.dev.noky.den** → **Development** → Schema → Record Types，照上表在四個類型各加欄位（也可以用 Xcode 裝 Den 到手機，加一次好友、建房間邀請朋友、轉讓一次房主，會自動建出來）。
-2. Indexes：四個類型的 `notifyTo` 都加 **QUERYABLE**，`RoomInvite.from` 也加 **QUERYABLE**（訂閱用它排除被封鎖的人；`FriendEdge.from`、`RoomMember.profileID` 本來就有）。沒加的話訂閱存不進去，收不到通知。
-3. 送審前 **Deploy Schema Changes** 到 Production，確認四個 `notifyTo`、`RoomInvite.from` 和 index 都在。
+2. Indexes：四個類型的 `notifyTo` 都加 **QUERYABLE**，`FriendEdge.accepts`（分開邀請和接受）、`RoomInvite.from`（排除被封鎖的人；`FriendEdge.from`、`RoomMember.profileID` 本來就有）也加 **QUERYABLE**。沒加的話訂閱存不進去，收不到通知。
+3. 送審前 **Deploy Schema Changes** 到 Production，確認四個 `notifyTo`、`FriendEdge.accepts`、`RoomInvite.from` 和 index 都在。
 4. 不用另外設定推播憑證：iCloud 推播用 App 已有的 Push Notifications（`aps-environment`）。

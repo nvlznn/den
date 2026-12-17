@@ -120,8 +120,8 @@ extension CloudKitSocialDatabase: SocialDatabase {
         SocialRecord.edge(from: record, creatorID: creatorID(of: record))
     }
 
-    func saveEdge(_ edge: FriendEdge, senderHandle: String) async throws {
-        try await save([SocialRecord.edge(edge, senderHandle: senderHandle)])
+    func saveEdge(_ edge: FriendEdge, notice: FriendNotice) async throws {
+        try await save([SocialRecord.edge(edge, notice: notice)])
     }
 
     func deleteEdge(_ edge: FriendEdge) async throws {

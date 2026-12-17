@@ -29,6 +29,8 @@ enum SocialRecord {
         static let notifyTo = "notifyTo"
         static let senderHandle = "senderHandle"
         static let roomName = "roomName"
+        /// 好友關係：1 是接受了對方的邀請，0 是新的邀請。
+        static let accepts = "accepts"
     }
 
     private static func make(_ kind: Kind, _ name: String) -> CKRecord {
@@ -48,12 +50,13 @@ enum SocialRecord {
         return record
     }
 
-    static func edge(_ edge: FriendEdge, senderHandle: String) -> CKRecord {
+    static func edge(_ edge: FriendEdge, notice: FriendNotice) -> CKRecord {
         let record = make(.edge, SocialID.edgeName(from: edge.from, to: edge.to))
         record["from"] = edge.from
         record["to"] = edge.to
         record[Push.notifyTo] = edge.to
-        record[Push.senderHandle] = senderHandle
+        record[Push.senderHandle] = notice.senderHandle
+        record[Push.accepts] = notice.accepts ? 1 : 0
         return record
     }
 

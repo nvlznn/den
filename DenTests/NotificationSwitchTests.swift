@@ -17,7 +17,7 @@ struct NotificationSwitchTests {
             try await screen.press("Notifications")
             try await screen.press("Friend Requests")
             _ = try await screen.wait(for: "the subscription to go") {
-                app.subscriptions.current[app.me.id] == [.roomInvites, .newMembers, .roomOwnership] ? true : nil
+                app.subscriptions.current[app.me.id] == Set(SocialNotice.allCases).subtracting([.friendRequests]) ? true : nil
             }
             try await screen.press("Friend Requests")
             _ = try await screen.wait(for: "the subscription to come back") {

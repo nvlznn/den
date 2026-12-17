@@ -28,8 +28,7 @@ protocol SocialDatabase {
     func edges(to id: String) async throws -> [FriendEdge]
     /// 用 ID 讀：他跟這些人之間的邀請，兩個方向都有。
     func edges(between id: String, and others: Set<String>) async throws -> [FriendEdge]
-    /// `senderHandle` 是給對方推播顯示的。
-    func saveEdge(_ edge: FriendEdge, senderHandle: String) async throws
+    func saveEdge(_ edge: FriendEdge, notice: FriendNotice) async throws
     func deleteEdge(_ edge: FriendEdge) async throws
 
     func report(_ target: String, by reporter: String, reason: ReportReason) async throws

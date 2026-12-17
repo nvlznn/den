@@ -61,12 +61,12 @@ struct CloudRecordTests {
 
     @Test func friendEdgeRoundTrip() throws {
         let edge = FriendEdge(from: owner, to: friend)
-        let record = SocialRecord.edge(edge, senderHandle: "amy")
+        let record = SocialRecord.edge(edge, notice: FriendNotice(senderHandle: "amy", accepts: false))
         #expect(record.recordType == "FriendEdge")
         #expect(record.recordID.recordName == SocialID.edgeName(from: owner, to: friend))
         #expect(SocialRecord.edge(from: record, creatorID: owner) == edge)
         // 兩個方向是兩筆不同的紀錄。
-        #expect(SocialRecord.edge(FriendEdge(from: friend, to: owner), senderHandle: "amy").recordID != record.recordID)
+        #expect(SocialRecord.edge(FriendEdge(from: friend, to: owner), notice: FriendNotice(senderHandle: "amy", accepts: false)).recordID != record.recordID)
     }
 
     // MARK: - 房間
@@ -125,7 +125,7 @@ struct CloudRecordTests {
     @Test func forgedRecordsAreRejected() {
         let creators: [String?] = [friend, nil]
         for creator in creators {
-            #expect(SocialRecord.edge(from: SocialRecord.edge(FriendEdge(from: owner, to: friend), senderHandle: "amy"), creatorID: creator) == nil)
+            #expect(SocialRecord.edge(from: SocialRecord.edge(FriendEdge(from: owner, to: friend), notice: FriendNotice(senderHandle: "amy", accepts: false)), creatorID: creator) == nil)
             let entry = RoomMemberEntry(roomID: roomID, profileID: owner, joinCode: "", joinedAt: now)
             #expect(SocialRecord.entry(from: SocialRecord.entry(entry, notice: notice), creatorID: creator) == nil)
             let invite = RoomInvite(roomID: roomID, from: owner, to: friend)

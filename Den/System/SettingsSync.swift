@@ -16,6 +16,7 @@ enum SettingsSync {
         // 通知開關：社交通知的訂閱跟著 iCloud 帳號，所以每台裝置要顯示一樣的開關。
         case timerEnds = "notifyTimerEnds"
         case friendRequests = "notifyFriendRequests"
+        case friendAccepts = "notifyFriendAccepts"
         case roomInvites = "notifyRoomInvites"
         case newMembers = "notifyNewMembers"
         case roomOwnership = "notifyRoomOwnership"

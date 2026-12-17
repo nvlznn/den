@@ -1,7 +1,9 @@
 /// 可以在設定裡分別關掉的社交通知。
 enum SocialNotice: String, CaseIterable, Sendable {
-    /// 有人加你好友，或接受了你的邀請。
+    /// 有人送你好友邀請。
     case friendRequests
+    /// 有人接受了你的好友邀請。
+    case friendAccepts
     /// 有人邀你進房間。
     case roomInvites
     /// 有人加入你當房主的房間。

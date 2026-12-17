@@ -215,7 +215,7 @@ struct FriendFlowTests {
         let amy = try await FakePerson.signedUp("amy", on: cloud)
         let mallory = try await FakePerson.signedUp("mallory", on: cloud)
         // 偽造「amy 加了 mallory」，再送出自己的邀請：amy 看到的只能是邀請。
-        try await mallory.database.saveEdge(FriendEdge(from: "amy", to: "mallory"), senderHandle: "amy")
+        try await mallory.database.saveEdge(FriendEdge(from: "amy", to: "mallory"), notice: FriendNotice(senderHandle: "amy", accepts: false))
         #expect(await mallory.social.sendRequest(to: "amy"))
         await amy.social.refresh()
         #expect(amy.social.friends.isEmpty)

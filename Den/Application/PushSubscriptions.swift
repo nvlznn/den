@@ -23,6 +23,12 @@ protocol NotificationPermission {
     func request() async -> Bool
 }
 
+/// 加好友時給對方的推播：是新的邀請，還是接受了對方的邀請。
+struct FriendNotice: Equatable, Sendable {
+    let senderHandle: String
+    let accepts: Bool
+}
+
 /// 推播只能顯示紀錄裡現成的欄位，所以加入房間時順便寫上這些。
 struct RoomNotice: Equatable, Sendable {
     let senderHandle: String
