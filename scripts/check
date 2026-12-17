@@ -92,8 +92,10 @@ run_tests() {
   simulator=$(newest_iphone) || fail "No iPhone simulator available"
   already_booted=$(xcrun simctl list devices booted | grep "$simulator" || true)
   mkdir -p build
-  rm -rf build/TestResults.xcresult
-  xcodebuild test -project Den.xcodeproj -scheme Den \
+  rm -rf build/TestResults.xcresult screenshots
+  mkdir screenshots
+  # ScreensOpenTests 把每個畫面存成 PNG，Ino 隨時打開 screenshots/ 就能看最新的樣子。
+  TEST_RUNNER_DEN_SCREENSHOTS="$PWD/screenshots" xcodebuild test -project Den.xcodeproj -scheme Den \
     -destination "id=$simulator" \
     -enableCodeCoverage YES \
     -resultBundlePath build/TestResults.xcresult \
