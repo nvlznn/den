@@ -160,7 +160,7 @@ struct FriendFlowTests {
         #expect(ben.social.friends.isEmpty && ben.social.requests.isEmpty)
     }
 
-    @Test func newFriendsShowUpBeforeQueriesCatchUp() async throws {
+    @Test func acceptingShowsRightAwayAndReachesTheSenderOnceQueriesCatchUp() async throws {
         let amy = try await FakePerson.signedUp("amy", on: cloud)
         let ben = try await FakePerson.signedUp("ben", on: cloud)
         #expect(await amy.social.sendRequest(to: "ben"))
@@ -168,8 +168,12 @@ struct FriendFlowTests {
         cloud.queriesLag = true
         #expect(await ben.social.sendRequest(to: "amy"))
         #expect(ben.social.friends.map(\.id) == ["amy"])
+        // 別人的紀錄只能查詢：amy 要等查詢跟上才看到 ben 接受了。
         let reopened = amy.relaunched()
         await reopened.social.load()
+        #expect(reopened.social.friends.isEmpty && reopened.social.outgoing == ["ben"])
+        cloud.queriesLag = false
+        await reopened.social.refresh()
         #expect(reopened.social.friends.map(\.id) == ["ben"])
     }
 
@@ -297,11 +301,11 @@ struct FriendFlowTests {
         #expect(await amy.social.sendRequest(to: "ben"))
         await ben.social.refresh()
         // 邀請都讀完了，卡在最後抓檔案的時候按接受：手上的結果已經是舊的。
-        cloud.holdOne(after: 3)
+        cloud.holdOne(after: 2)
         let refreshing = Task { await ben.social.refresh() }
         try await cloud.waitUntilHeld(1)
         let accepting = Task { await ben.social.sendRequest(to: "amy") }
-        while cloud.creator(of: SocialID.edgeName(from: "ben", to: "amy")) == nil { await Task.yield() }
+        while cloud.creator(of: ben.database.names.edge(to: "amy")) == nil { await Task.yield() }
         cloud.releaseOne()
         #expect(await accepting.value)
         await refreshing.value
@@ -329,7 +333,7 @@ struct FriendFlowTests {
         let amy = try await FakePerson.signedUp("amy", on: cloud)
         _ = try await FakePerson.signedUp("ben", on: cloud)
         cloud.queriesLag = true
-        cloud.holdOne(after: 3)
+        cloud.holdOne(after: 2)
         let refreshing = Task { await amy.social.refresh() }
         try await cloud.waitUntilHeld(1)
         let sending = Task { await amy.social.sendRequest(to: "ben") }

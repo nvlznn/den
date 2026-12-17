@@ -21,17 +21,11 @@ struct RoomFlowTests {
         try #require(person.rooms.rooms.first { $0.id == id })
     }
 
-    /// 15.0 以前的邀請：跟對方的成員紀錄同名。
-    private func sendLegacyInvite(roomID: String, from owner: FakePerson, to guest: String) throws {
-        let name = RoomConfig.legacyInviteRecordName(roomID: roomID, profileID: guest)
-        try cloud.save(.invite(RoomInvite(id: name, roomID: roomID, from: owner.id, to: guest)), named: name, as: owner.id)
-    }
-
     // MARK: 開房、加入
 
     @Test func createdRoomIsThereAfterReopening() async throws {
         let amy = try await signUp("amy")
-        // 剛開的房間查詢還查不到，靠記住的名稱讀。
+        // 剛開的房間查詢還查不到：記得房間 ID，自己的紀錄直接讀。
         cloud.queriesLag = true
         let id = try await openRoom(amy)
         let reopened = amy.relaunched()
@@ -165,32 +159,6 @@ struct RoomFlowTests {
         #expect(await !ben.rooms.invite(["cat"], to: try room(id, of: ben)))
     }
 
-    @Test func oldInviteBlocksAcceptingUntilTheOwnerReinvites() async throws {
-        let amy = try await signUp("amy"), ben = try await signUp("ben")
-        let id = try await openRoom(amy)
-        // 這次開 app 已經清過這個房間的舊邀請，不會再自動清；ben 的要靠重新邀請。
-        #expect(await amy.rooms.invite(["cat"], to: try room(id, of: amy)))
-        try sendLegacyInvite(roomID: id, from: amy, to: "ben")
-        let link = try room(id, of: amy).link
-        await #expect(throws: RoomStore.JoinError.failed) { try await ben.rooms.join(link) }
-        #expect(await amy.rooms.invite(["ben"], to: try room(id, of: amy)))
-        try await ben.rooms.join(link)
-        #expect(try room(id, of: ben).members.count == 2)
-    }
-
-    @Test func ownerLoadingTheRoomClearsOldInvites() async throws {
-        let amy = try await signUp("amy"), ben = try await signUp("ben")
-        let id = try await openRoom(amy)
-        // 名單上有 ben，但他的位置被舊邀請佔著。
-        var config = try room(id, of: amy).config
-        config.members.append("ben")
-        try await amy.database.saveConfig(config)
-        try sendLegacyInvite(roomID: id, from: amy, to: "ben")
-        await amy.relaunched().reload()
-        try await ben.rooms.join(RoomLink(roomID: id, joinCode: ""))
-        #expect(try room(id, of: ben).members.count == 2)
-    }
-
     @Test func friendWhoWasInTheRoomBeforeCanBeInvitedAgain() async throws {
         let amy = try await signUp("amy"), ben = try await signUp("ben")
         let id = try await openRoom(amy, ben)
@@ -225,7 +193,7 @@ struct RoomFlowTests {
         let amy = try await signUp("amy"), ben = try await signUp("ben")
         let id = try await openRoom(amy, ben)
         // 房間都讀完了，卡在最後抓成員檔案的時候離開：手上的結果已經是舊的。
-        cloud.holdOne(after: 4)
+        cloud.holdOne(after: 2)
         let reloading = Task { await ben.rooms.reload(id) }
         try await cloud.waitUntilHeld(1)
         #expect(await ben.rooms.leave(try room(id, of: ben)))
@@ -234,17 +202,21 @@ struct RoomFlowTests {
         #expect(ben.rooms.rooms.isEmpty && ben.memory.joinedRooms.isEmpty)
     }
 
+    /// 查詢還留著剛離開的人：房主不能把他寫回名單，不然重設 QR code 也擋不住他。
+    @Test func someoneWhoJustLeftIsNotPutBackOnTheList() async throws {
+        let amy = try await signUp("amy"), ben = try await signUp("ben")
+        let created = try await amy.rooms.createRoom(name: "Library", description: "")
+        try await ben.rooms.join(created.link)
+        cloud.queriesLag = true
+        #expect(await ben.rooms.leave(try room(created.id, of: ben)))
+        await amy.rooms.reload(created.id)
+        #expect(try room(created.id, of: amy).config.members == ["amy"])
+    }
+
     @Test func transferredRoomIsRunByTheNewOwner() async throws {
         let amy = try await signUp("amy"), ben = try await signUp("ben"), cat = try await signUp("cat")
         let id = try await openRoom(amy, ben)
-        // amy 以前用舊版邀請過 cat，離開前要清掉，不然 cat 永遠加不進來。
-        var config = try room(id, of: amy).config
-        config.members.append("cat")
-        try await amy.database.saveConfig(config)
-        try sendLegacyInvite(roomID: id, from: amy, to: "cat")
-        var stale = try room(id, of: amy)
-        stale.config = config
-        #expect(await amy.rooms.transfer(stale, to: "ben"))
+        #expect(await amy.rooms.transfer(try room(id, of: amy), to: "ben"))
         #expect(amy.rooms.rooms.isEmpty)
 
         await ben.rooms.reload(id)
@@ -267,7 +239,7 @@ struct RoomFlowTests {
         #expect(amy.rooms.rooms.isEmpty)
         await ben.rooms.reload(id)
         #expect(ben.rooms.rooms.isEmpty)
-        #expect(cloud.creator(of: RoomConfig.memberRecordName(roomID: id, profileID: "ben")) == nil)
+        #expect(cloud.creator(of: ben.database.names.entry(roomID: id)) == nil)
     }
 
     @Test func resettingTheQRCodeKeepsMembersAndExpiresTheOldCode() async throws {
@@ -295,7 +267,7 @@ struct RoomFlowTests {
         #expect(try room(id, of: amy) == before)
         // 沒離開成就還在房間裡：以前會先消失，下次載入又跑回來。
         #expect(await !ben.rooms.leave(try room(id, of: ben)))
-        #expect(ben.rooms.rooms.map(\.id) == [id] && ben.memory.joinedRooms[id] != nil)
+        #expect(ben.rooms.rooms.map(\.id) == [id] && ben.memory.joinedRooms.contains(id))
     }
 
     /// 房主換好了才斷線：再按一次要能離開，不能永遠卡在「存不進去」。
@@ -373,7 +345,7 @@ struct RoomFlowTests {
 struct RoomAccessTests {
     private func config(members: [String], banned: [String] = []) -> RoomConfig {
         RoomConfig(roomID: "ROOM-1", version: 1, creatorID: "owner", ownerID: "owner", name: "Library", description: "",
-                   joinCode: "abcdef123456", members: members, banned: banned, deleted: false)
+                   joinCode: "abcdef123456", members: members, banned: banned, deleted: false, createdAt: .now, updatedAt: .now)
     }
 
     @Test func strangersNeedTheRightCode() {
@@ -386,10 +358,5 @@ struct RoomAccessTests {
 
     @Test func bannedPeopleCannotUseTheCode() {
         #expect(!config(members: ["owner", "friend"], banned: ["friend"]).admits("friend", joinCode: "abcdef123456"))
-    }
-
-    @Test func pendingSkipsTheOwnerJoinedAndBannedPeople() {
-        let room = config(members: ["owner", "joined", "pending", "banned"], banned: ["banned"])
-        #expect(room.pendingMembers(joined: ["owner", "joined"]) == ["pending"])
     }
 }

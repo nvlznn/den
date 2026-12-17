@@ -22,11 +22,11 @@ struct CloudRecordTests {
 
     @Test func profileRoundTrip() throws {
         let status = FocusStatus(focusStart: now, pausedAt: now.addingTimeInterval(60))
-        let record = SocialRecord.profile(id: owner, changes: ProfileChanges(
+        let record = SocialRecord.profile(named: "n", id: owner, changes: ProfileChanges(
             handle: "ino", displayName: "Ino", characterID: "mochi", stats: stats, status: status))
-        #expect(record.recordType == "Profile")
+        #expect(record.recordType == "Profile" && record.recordID.recordName == "n")
 
-        let profile = try #require(SocialRecord.profile(from: record))
+        let profile = try #require(SocialRecord.profile(from: record, creatorID: owner))
         #expect(profile.id == owner)
         #expect(profile.handle == "ino" && profile.displayName == "Ino")
         #expect(profile.characterID == "mochi")
@@ -36,22 +36,23 @@ struct CloudRecordTests {
     }
 
     @Test func stoppingClearsTheStatus() throws {
-        let record = SocialRecord.profile(id: owner, changes: ProfileChanges(handle: "ino", displayName: "Ino", status: FocusStatus()))
-        #expect(try #require(SocialRecord.profile(from: record)).status.pose == .away)
+        let record = SocialRecord.profile(named: "n", id: owner, changes: ProfileChanges(handle: "ino", displayName: "Ino", status: FocusStatus()))
+        #expect(try #require(SocialRecord.profile(from: record, creatorID: owner)).status.pose == .away)
     }
 
     @Test func onlyChangedFieldsAreWritten() {
-        let record = SocialRecord.profile(id: owner, changes: ProfileChanges(displayName: "Ino"))
-        #expect(record.allKeys() == ["displayName"])
+        let record = SocialRecord.profile(named: "n", id: owner, changes: ProfileChanges(displayName: "Ino"))
+        #expect(Set(record.allKeys()) == ["displayName", "profileID"])
     }
 
     @Test func profileNeedsHandleAndNameButDefaultsTheRest() throws {
-        let bare = CKRecord(recordType: "Profile", recordID: CKRecord.ID(recordName: owner))
-        #expect(SocialRecord.profile(from: bare) == nil)
+        let bare = CKRecord(recordType: "Profile", recordID: CKRecord.ID(recordName: "n"))
+        bare["profileID"] = owner
+        #expect(SocialRecord.profile(from: bare, creatorID: owner) == nil)
         bare["handle"] = "ino"
-        #expect(SocialRecord.profile(from: bare) == nil)
+        #expect(SocialRecord.profile(from: bare, creatorID: owner) == nil)
         bare["displayName"] = "Ino"
-        let profile = try #require(SocialRecord.profile(from: bare))
+        let profile = try #require(SocialRecord.profile(from: bare, creatorID: owner))
         #expect(profile.characterID == "egg")
         #expect(profile.stats.today(at: now) == 0 && profile.stats.level == 0)
         #expect(profile.status.pose == .away)
@@ -61,12 +62,9 @@ struct CloudRecordTests {
 
     @Test func friendEdgeRoundTrip() throws {
         let edge = FriendEdge(from: owner, to: friend)
-        let record = SocialRecord.edge(edge, notice: FriendNotice(senderHandle: "amy", accepts: false))
-        #expect(record.recordType == "FriendEdge")
-        #expect(record.recordID.recordName == SocialID.edgeName(from: owner, to: friend))
+        let record = SocialRecord.edge(edge, named: "n", notice: FriendNotice(senderHandle: "amy", accepts: false))
+        #expect(record.recordType == "FriendEdge" && record.recordID.recordName == "n")
         #expect(SocialRecord.edge(from: record, creatorID: owner) == edge)
-        // 兩個方向是兩筆不同的紀錄。
-        #expect(SocialRecord.edge(FriendEdge(from: friend, to: owner), notice: FriendNotice(senderHandle: "amy", accepts: false)).recordID != record.recordID)
     }
 
     // MARK: - 房間
@@ -79,23 +77,23 @@ struct CloudRecordTests {
     private var config: RoomConfig {
         RoomConfig(roomID: roomID, version: 2, creatorID: owner, ownerID: friend, name: "Library",
                    description: "Quiet", joinCode: joinCode, members: [owner, friend],
-                   banned: ["c"], deleted: false)
+                   banned: ["c"], deleted: false, createdAt: .distantFuture, updatedAt: .distantPast)
     }
 
     @Test func roomConfigRoundTrip() throws {
-        let record = SocialRecord.config(config)
-        #expect(record.recordType == "RoomConfig")
-        #expect(record.recordID.recordName == config.recordName)
+        // 本機建的紀錄沒有伺服器時間，讀回來是最晚建立、最早修改。
+        let record = SocialRecord.config(config, named: "n")
+        #expect(record.recordType == "RoomConfig" && record.recordID.recordName == "n")
         #expect(SocialRecord.config(from: record, creatorID: owner) == config)
 
         var deleted = config
         deleted.deleted = true
-        #expect(SocialRecord.config(from: SocialRecord.config(deleted), creatorID: owner)?.deleted == true)
+        #expect(SocialRecord.config(from: SocialRecord.config(deleted, named: "n"), creatorID: owner)?.deleted == true)
     }
 
     @Test func roomConfigTrustsTheVerifiedCreator() throws {
         // 寫的人由 iCloud 驗證，不是紀錄裡寫什麼就是什麼。
-        let read = try #require(SocialRecord.config(from: SocialRecord.config(config), creatorID: friend))
+        let read = try #require(SocialRecord.config(from: SocialRecord.config(config, named: "n"), creatorID: friend))
         #expect(read.creatorID == friend)
         let broken = CKRecord(recordType: "RoomConfig", recordID: CKRecord.ID(recordName: "x"))
         broken["roomID"] = roomID
@@ -104,9 +102,8 @@ struct CloudRecordTests {
 
     @Test func memberRoundTrip() {
         let entry = RoomMemberEntry(roomID: roomID, profileID: friend, joinCode: "", joinedAt: now)
-        let record = SocialRecord.entry(entry, notice: notice)
-        #expect(record.recordType == "RoomMember")
-        #expect(record.recordID.recordName == RoomConfig.memberRecordName(roomID: roomID, profileID: friend))
+        let record = SocialRecord.entry(entry, named: "n", notice: notice)
+        #expect(record.recordType == "RoomMember" && record.recordID.recordName == "n")
         #expect(SocialRecord.entry(from: record, creatorID: friend) == entry)
     }
 
@@ -121,50 +118,83 @@ struct CloudRecordTests {
         #expect(report["reason"] as? String == "spam")
     }
 
+    @Test func oldProfileMovesWithEverything() throws {
+        let old = SocialRecord.profile(named: owner, id: owner, changes: ProfileChanges(
+            handle: "ino", displayName: "Ino", characterID: "mochi", stats: stats))
+        old["profileID"] = nil
+        let moved = SocialRecord.movedProfile(old, named: "n")
+        #expect(moved.recordID.recordName == "n")
+        #expect(SocialRecord.profile(from: moved, creatorID: owner) == SocialRecord.profile(from: SocialRecord.profile(
+            named: "n", id: owner, changes: ProfileChanges(handle: "ino", displayName: "Ino", characterID: "mochi", stats: stats)), creatorID: owner))
+    }
+
+    /// 第 1 版的名稱裡要有房間 ID：拿別的紀錄改過來的不算。
+    @Test func firstVersionMustBeNamedAfterTheRoom() {
+        var first = config
+        first.version = 1
+        #expect(SocialRecord.config(from: SocialRecord.config(first, named: SocialRecord.firstConfigName(roomID: roomID)), creatorID: owner) != nil)
+        #expect(SocialRecord.config(from: SocialRecord.config(first, named: "\(roomID)_v1_\(owner)"), creatorID: owner) != nil)
+        #expect(SocialRecord.config(from: SocialRecord.config(first, named: "\(roomID)_v1_\(owner)"), creatorID: friend) == nil)
+        #expect(SocialRecord.config(from: SocialRecord.config(first, named: "n"), creatorID: owner) == nil)
+    }
+
     /// 內容寫的人跟真正的建立者對不上，就是偽造的。
     @Test func forgedRecordsAreRejected() {
         let creators: [String?] = [friend, nil]
         for creator in creators {
-            #expect(SocialRecord.edge(from: SocialRecord.edge(FriendEdge(from: owner, to: friend), notice: FriendNotice(senderHandle: "amy", accepts: false)), creatorID: creator) == nil)
+            let profile = SocialRecord.profile(named: "n", id: owner, changes: ProfileChanges(handle: "ino", displayName: "Ino"))
+            #expect(SocialRecord.profile(from: profile, creatorID: creator) == nil)
+            #expect(SocialRecord.edge(from: SocialRecord.edge(FriendEdge(from: owner, to: friend), named: "n", notice: FriendNotice(senderHandle: "amy", accepts: false)), creatorID: creator) == nil)
             let entry = RoomMemberEntry(roomID: roomID, profileID: owner, joinCode: "", joinedAt: now)
-            #expect(SocialRecord.entry(from: SocialRecord.entry(entry, notice: notice), creatorID: creator) == nil)
+            #expect(SocialRecord.entry(from: SocialRecord.entry(entry, named: "n", notice: notice), creatorID: creator) == nil)
             let invite = RoomInvite(roomID: roomID, from: owner, to: friend)
-            #expect(SocialRecord.invite(from: SocialRecord.invite(invite, senderHandle: "amy", roomName: "Library"), creatorID: creator) == nil)
+            #expect(SocialRecord.invite(from: SocialRecord.invite(invite, named: "n", senderHandle: "amy", roomName: "Library"), creatorID: creator) == nil)
         }
-        #expect(SocialRecord.config(from: SocialRecord.config(config), creatorID: nil) == nil)
+        #expect(SocialRecord.config(from: SocialRecord.config(config, named: "n"), creatorID: nil) == nil)
     }
 
-    @Test func inviteDoesNotTakeTheMembersRecordName() {
-        // 以前邀請和成員紀錄同名，被邀請的人接受時存不了自己的成員紀錄（Couldn't Save）。
+    @Test func inviteRoundTrip() {
         let sent = RoomInvite(roomID: roomID, from: owner, to: friend)
-        let invite = SocialRecord.invite(sent, senderHandle: "amy", roomName: "Library")
-        let member = CKRecord.ID(recordName: RoomConfig.memberRecordName(roomID: roomID, profileID: friend))
-        #expect(invite.recordID != member)
-        #expect(invite.recordID.recordName == RoomConfig.inviteRecordName(roomID: roomID, from: owner, to: friend))
-        #expect(invite.recordType == "RoomInvite")
+        let invite = SocialRecord.invite(sent, named: "n", senderHandle: "amy", roomName: "Library")
+        #expect(invite.recordType == "RoomInvite" && invite.recordID.recordName == "n")
         #expect(invite["roomID"] as? String == roomID)
         #expect(invite["from"] as? String == owner)
         #expect(invite["to"] as? String == friend)
         #expect(SocialRecord.invite(from: invite, creatorID: owner) == sent)
-        // 重新邀請時要刪掉的舊名稱，就是以前撞名的那個。
-        #expect(RoomConfig.legacyInviteRecordName(roomID: roomID, profileID: friend) == member.recordName)
+        // 跟 16.0 的紀錄名稱一樣，那時拒絕過的邀請才不會又跑出來。
+        #expect(sent.id == "\(roomID)_invite_\(owner)_\(friend)")
+    }
+
+    // MARK: - 紀錄名稱
+
+    private let mine = PrivateNames(secret: "mine")
+    private let theirs = PrivateNames(secret: "theirs")
+
+    @Test func namesComeOnlyFromTheSecret() {
+        // 每台裝置算出來都一樣；別人不知道密語，算不出來，也看不出是誰、是哪個房間。
+        #expect(mine.edge(to: friend) == PrivateNames(secret: "mine").edge(to: friend))
+        #expect(mine.edge(to: friend) != theirs.edge(to: friend))
+        #expect(mine.entry(roomID: roomID) != theirs.entry(roomID: roomID))
+        #expect(mine.contribution("k") != theirs.contribution("k"))
+        #expect(!mine.entry(roomID: roomID).contains(roomID) && !mine.edge(to: friend).contains(friend))
     }
 
     @Test func newOwnerCanInviteTheSamePerson() {
         // 公開資料庫只有建立者能改紀錄；轉讓後新房主的邀請不能跟舊房主的同名。
-        let fromOld = SocialRecord.invite(RoomInvite(roomID: roomID, from: owner, to: "c"), senderHandle: "amy", roomName: "Library")
-        let fromNew = SocialRecord.invite(RoomInvite(roomID: roomID, from: friend, to: "c"), senderHandle: "amy", roomName: "Library")
-        #expect(fromOld.recordID != fromNew.recordID)
+        #expect(mine.invite(roomID: roomID, to: "c") != theirs.invite(roomID: roomID, to: "c"))
     }
 
-    @Test func recordNamesNeverCollideAcrossTypes() {
+    @Test func recordNamesNeverCollide() {
+        // 以前邀請和成員紀錄同名，被邀請的人接受時存不了自己的成員紀錄（Couldn't Save）。
         let names = [
-            RoomConfig.recordName(roomID: roomID, version: 1, creatorID: owner),
-            RoomConfig.memberRecordName(roomID: roomID, profileID: owner),
-            RoomConfig.memberRecordName(roomID: roomID, profileID: friend),
-            RoomConfig.inviteRecordName(roomID: roomID, from: friend, to: owner),
-            RoomConfig.inviteRecordName(roomID: roomID, from: owner, to: friend),
-            SocialID.edgeName(from: owner, to: friend),
+            mine.config(roomID: roomID, version: 1),
+            mine.config(roomID: roomID, version: 2),
+            mine.entry(roomID: roomID),
+            theirs.entry(roomID: roomID),
+            mine.invite(roomID: roomID, to: friend),
+            theirs.invite(roomID: roomID, to: owner),
+            mine.edge(to: friend),
+            mine.contribution(roomID),
         ]
         #expect(Set(names).count == names.count)
     }

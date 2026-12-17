@@ -50,8 +50,8 @@ enum SocialRecord {
         return record
     }
 
-    static func edge(_ edge: FriendEdge, notice: FriendNotice) -> CKRecord {
-        let record = make(.edge, SocialID.edgeName(from: edge.from, to: edge.to))
+    static func edge(_ edge: FriendEdge, named name: String, notice: FriendNotice) -> CKRecord {
+        let record = make(.edge, name)
         record["from"] = edge.from
         record["to"] = edge.to
         record[Push.notifyTo] = edge.to
@@ -74,8 +74,9 @@ enum SocialRecord {
     }
 
     /// 只放有設定的欄位，其他欄位在伺服器上不會變。
-    static func profile(id: String, changes: ProfileChanges) -> CKRecord {
-        let record = make(.profile, id)
+    static func profile(named name: String, id: String, changes: ProfileChanges) -> CKRecord {
+        let record = make(.profile, name)
+        record["profileID"] = id
         if let handle = changes.handle { record["handle"] = handle }
         if let displayName = changes.displayName { record["displayName"] = displayName }
         if let characterID = changes.characterID { record["characterID"] = characterID }
@@ -96,8 +97,9 @@ enum SocialRecord {
         return record
     }
 
-    static func profile(from record: CKRecord) -> FriendProfile? {
-        guard let handle = record["handle"] as? String, let name = record["displayName"] as? String else { return nil }
+    static func profile(from record: CKRecord, creatorID: String?) -> FriendProfile? {
+        guard let id = record["profileID"] as? String, id == creatorID,
+              let handle = record["handle"] as? String, let name = record["displayName"] as? String else { return nil }
         let stats = PublicStats(
             todaySeconds: (record["todaySeconds"] as? NSNumber)?.doubleValue ?? 0,
             todayEnds: record["todayEnds"] as? Date ?? .distantPast,
@@ -108,7 +110,7 @@ enum SocialRecord {
             monthEnds: record["monthEnds"] as? Date ?? .distantPast
         )
         return FriendProfile(
-            id: record.recordID.recordName,
+            id: id,
             handle: handle,
             displayName: name,
             characterID: record["characterID"] as? String ?? "egg",
@@ -117,10 +119,23 @@ enum SocialRecord {
         )
     }
 
+    /// 16.0 的檔案用 ID 當名稱，別人算得出來：內容原封不動搬到新名稱。
+    static func movedProfile(_ old: CKRecord, named name: String) -> CKRecord {
+        let record = make(.profile, name)
+        for key in old.allKeys() { record[key] = old[key] }
+        record["profileID"] = old.recordID.recordName
+        return record
+    }
+
     // MARK: 房間
 
-    static func config(_ config: RoomConfig) -> CKRecord {
-        let record = make(.roomConfig, config.recordName)
+    /// 房間的第 1 版用房間 ID 取名。房間 ID 是房主建房時才產生的，沒人能先佔走；名稱也改不了。
+    static func firstConfigName(roomID: String) -> String { "\(roomID)_v1" }
+    /// 16.0 存的第 1 版。
+    static func oldFirstConfigName(roomID: String, creatorID: String) -> String { "\(roomID)_v1_\(creatorID)" }
+
+    static func config(_ config: RoomConfig, named name: String) -> CKRecord {
+        let record = make(.roomConfig, name)
         record["roomID"] = config.roomID
         record["version"] = config.version
         record["ownerID"] = config.ownerID
@@ -139,6 +154,11 @@ enum SocialRecord {
               let roomID = record["roomID"] as? String,
               let version = (record["version"] as? NSNumber)?.intValue,
               let ownerID = record["ownerID"] as? String else { return nil }
+        // 第 1 版只認名稱裡就有這個房間 ID 的（16.0 存的是「房間ID_v1_建立者」）：
+        // 欄位改得了，別人不能把自己更早建的紀錄改指到這個房間。
+        if version == 1, ![firstConfigName(roomID: roomID), oldFirstConfigName(roomID: roomID, creatorID: creatorID)].contains(record.recordID.recordName) {
+            return nil
+        }
         return RoomConfig(
             roomID: roomID,
             version: version,
@@ -149,12 +169,15 @@ enum SocialRecord {
             joinCode: record["joinCode"] as? String ?? "",
             members: record["members"] as? [String] ?? [],
             banned: record["banned"] as? [String] ?? [],
-            deleted: (record["deleted"] as? NSNumber)?.boolValue ?? false
+            deleted: (record["deleted"] as? NSNumber)?.boolValue ?? false,
+            // 伺服器一定會給；萬一沒有，建立時間當作最晚、修改時間當作最早，都不會蓋過別人。
+            createdAt: record.creationDate ?? .distantFuture,
+            updatedAt: record.modificationDate ?? .distantPast
         )
     }
 
-    static func entry(_ entry: RoomMemberEntry, notice: RoomNotice) -> CKRecord {
-        let record = make(.roomMember, RoomConfig.memberRecordName(roomID: entry.roomID, profileID: entry.profileID))
+    static func entry(_ entry: RoomMemberEntry, named name: String, notice: RoomNotice) -> CKRecord {
+        let record = make(.roomMember, name)
         record["roomID"] = entry.roomID
         record["profileID"] = entry.profileID
         record["joinCode"] = entry.joinCode
@@ -176,8 +199,8 @@ enum SocialRecord {
         )
     }
 
-    static func invite(_ invite: RoomInvite, senderHandle: String, roomName: String) -> CKRecord {
-        let record = make(.roomInvite, invite.id)
+    static func invite(_ invite: RoomInvite, named name: String, senderHandle: String, roomName: String) -> CKRecord {
+        let record = make(.roomInvite, name)
         record["roomID"] = invite.roomID
         record["from"] = invite.from
         record["to"] = invite.to
@@ -190,6 +213,6 @@ enum SocialRecord {
     static func invite(from record: CKRecord, creatorID: String?) -> RoomInvite? {
         guard let roomID = record["roomID"] as? String, let to = record["to"] as? String,
               let from = record["from"] as? String, from == creatorID else { return nil }
-        return RoomInvite(id: record.recordID.recordName, roomID: roomID, from: from, to: to)
+        return RoomInvite(roomID: roomID, from: from, to: to)
     }
 }

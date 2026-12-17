@@ -43,12 +43,10 @@ final class CloudSocialMemory: SocialMemory {
         }
     }
 
-    var joinedRooms: [String: String] {
-        get { cloud.dictionary(forKey: Key.joinedRooms) as? [String: String] ?? [:] }
-        set {
-            guard newValue != joinedRooms else { return }
-            save(newValue, Key.joinedRooms)
-        }
+    /// 16.0 以前存的是「房間 ID → 紀錄名稱」，讀成空的；房間會再從查詢找回來。
+    var joinedRooms: Set<String> {
+        get { ids(Key.joinedRooms) }
+        set { save(newValue, Key.joinedRooms) }
     }
 
     var dismissedInvites: Set<String> {

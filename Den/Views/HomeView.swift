@@ -429,7 +429,7 @@ private struct TagPopoverList: View {
 }
 
 #Preview {
-    let database = CloudKitSocialDatabase(containerID: "")
+    let database = CloudKitSocialDatabase(containerID: "", secret: NameSecret(containerID: ""))
     let memory = CloudSocialMemory()
     let social = SocialStore(database: database, memory: memory)
     HomeView()

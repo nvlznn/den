@@ -33,18 +33,15 @@ struct ScreenDriver {
 
     /// 走系統自己的流程，收掉提示和執行動作的先後才會跟真的按一樣。
     private func pressInAlert(_ label: String) async throws {
-        weak var closing: UIAlertController?
-        do {
-            guard let alert = top as? UIAlertController else { throw Missing(description: "No alert") }
-            guard let action = alert.actions.first(where: { $0.title == label }) else {
-                throw Missing(description: "No alert button “\(label)”: \(alert.actions.compactMap(\.title))")
-            }
-            let dismiss = NSSelectorFromString("_dismissWithAction:")
-            try #require(alert.responds(to: dismiss))
-            alert.perform(dismiss, with: action)
-            closing = alert
+        guard let alert = top as? UIAlertController else { throw Missing(description: "No alert") }
+        guard let action = alert.actions.first(where: { $0.title == label }) else {
+            throw Missing(description: "No alert button “\(label)”: \(alert.actions.compactMap(\.title))")
         }
-        _ = try await wait(for: "the alert to close") { closing == nil ? true : nil }
+        let dismiss = NSSelectorFromString("_dismissWithAction:")
+        try #require(alert.responds(to: dismiss))
+        alert.perform(dismiss, with: action)
+        // 等它真的離開畫面；不能等它被釋放，系統什麼時候放掉不一定。
+        _ = try await wait(for: "the alert to close") { alert.presentingViewController == nil ? true : nil }
         // SwiftUI 下一幀才把「提示關了」寫回狀態；手指不可能比一幀更快按到後面的畫面。
         await nextFrame()
     }

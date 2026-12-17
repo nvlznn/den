@@ -133,9 +133,9 @@ World Read 也包含登入者；只有 Creator 可修改自己建立的紀錄。
 
 1. Console → **Production** → Records → Public Database → 類型選 `Report` → Query。
 2. 每筆有 `reporter`、`target`（被檢舉的人的檔案 ID）、`reason`。
-3. 要看對方是誰：類型選 `Profile`，用 recordName = `target` 查，看 `handle`、`displayName`。
+3. 要看對方是誰：類型選 `Profile`，用 `profileID` = `target` 查，看 `handle`、`displayName`。
 4. 違規時：
-   - 刪掉那筆 `Profile`。
+   - 刪掉查到的 `Profile`。
    - 刪掉 `Handle` 裡 recordName = `h_` 加他的 handle 的那筆。
    - 他的朋友列表裡會自動消失。
 5. 處理完把那筆 `Report` 刪掉。
@@ -168,3 +168,12 @@ World Read 也包含登入者；只有 Creator 可修改自己建立的紀錄。
 2. Indexes：四個類型的 `notifyTo` 都加 **QUERYABLE**，`FriendEdge.accepts`（分開邀請和接受）、`RoomInvite.from`（排除被封鎖的人；`FriendEdge.from`、`RoomMember.profileID` 本來就有）也加 **QUERYABLE**。沒加的話訂閱存不進去，收不到通知。
 3. 送審前 **Deploy Schema Changes** 到 Production，確認四個 `notifyTo`、`FriendEdge.accepts`、`RoomInvite.from` 和 index 都在。
 4. 不用另外設定推播憑證：iCloud 推播用 App 已有的 Push Notifications（`aps-environment`）。
+
+## 6. CloudKit：紀錄名稱密語（17.0）
+
+17.0 起，自己建的個人檔案、好友邀請、房間設定（第 2 版以後）、成員、房間邀請、社群時數，名稱都用私人資料庫裡的密語算（`Den/Social/PrivateNames.swift`），別人沒辦法先搶走名稱。別人的紀錄一律用查詢找。房間第 1 版用房間 ID 取名（`房間ID_v1`）。16.0 的個人檔案在使用者第一次開 17.0 時搬到新名稱。
+
+1. 手機裝 Den（Development），打開 Friends 分頁，CloudKit 會在**私人資料庫**自動建出 `NameSecret`（欄位 `value` STRING）。
+2. Security Roles：`NameSecret` **不要**開 World 讀取（只放在私人資料庫）。
+3. `Profile` 新增欄位 `profileID`（STRING），Indexes 加 **QUERYABLE**。沒加的話朋友、房間成員的檔案都讀不到。其他查詢用的 index（`FriendEdge.from`/`to`、`RoomConfig.roomID`、`RoomMember.roomID`/`profileID`、`RoomInvite.to`）在第 3–5 節已經加過。
+4. 送審前 **Deploy Schema Changes** 到 Production，確認 `NameSecret`、`Profile.profileID` 和它的 index 都在。

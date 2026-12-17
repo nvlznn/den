@@ -9,9 +9,18 @@ DEFINE SCHEMA
         GRANT READ TO "_world"
     );
 
-    // 朋友系統（公開資料庫）。recordName 規則見 Den/Core/SocialModels.swift 與 Den/Social/SocialRecord.swift。
+    // 私人資料庫：每個帳號一筆，算公開紀錄名稱用的密語（Den/Social/NameSecret.swift）。
+    RECORD TYPE NameSecret (
+        "___recordID" REFERENCE QUERYABLE,
+        value STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud"
+    );
+
+    // 朋友系統（公開資料庫）。自己建的紀錄名稱見 Den/Social/PrivateNames.swift，別人的用查詢找。
     RECORD TYPE Profile (
         "___recordID" REFERENCE QUERYABLE,
+        profileID STRING QUERYABLE,
         handle STRING,
         displayName STRING,
         characterID STRING,

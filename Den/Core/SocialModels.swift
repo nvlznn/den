@@ -71,11 +71,6 @@ enum HandleRules {
 // MARK: - 檔案 ID
 
 enum SocialID {
-    /// 朋友邊的 recordName。
-    static func edgeName(from: String, to: String) -> String {
-        "\(from)_\(to)"
-    }
-
     /// QR code 裡的連結。放不會變的檔案 ID，對方改 ID 之後舊的 QR code 還能用。
     /// 用 iPhone 內建相機掃到也會打開 Den。
     static let linkScheme = "denapp"

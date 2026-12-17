@@ -5,6 +5,8 @@ import Foundation
 /// 公開資料庫的記錄只有建立者能改，所以房間拆成幾種記錄：
 /// - `RoomConfig`：房主寫的設定（房名、簡介、加入碼、成員名單、踢掉的人）。轉讓房主時，
 ///   舊房主把自己那筆的 `ownerID` 改成新房主，新房主再寫一筆新版本。只認「上一版指定的房主」寫的下一版。
+///   第 1 版只認最早建的：成員都知道房間 ID，也寫得出一筆「第 1 版」，但不會比房主早
+///   （紀錄名稱裡要有房間 ID，不能拿更早建的紀錄改過來，見 `SocialRecord.firstConfigName`）。
 /// - `RoomMember`：每個成員自己建的一筆「我在這個房間」，帶著加入時用的加入碼。
 /// - `RoomInvite`：房主建給某個人的邀請，裡面有加入碼。
 
@@ -72,21 +74,12 @@ struct RoomConfig: Hashable, Sendable {
     var members: [String]
     var banned: [String]
     var deleted: Bool
-
-    static func recordName(roomID: String, version: Int, creatorID: String) -> String {
-        "\(roomID)_v\(version)_\(creatorID)"
-    }
-
-    var recordName: String { Self.recordName(roomID: roomID, version: version, creatorID: creatorID) }
+    /// iCloud 伺服器記下的建立、最後修改時間，誰都改不了。還沒存的是現在。
+    var createdAt: Date
+    var updatedAt: Date
 
     /// 這一版是轉讓：前房主寫的、房主欄位已經是別人。新房主接手後寫的版本不算。
     var handedOverTo: String? { ownerID != creatorID ? ownerID : nil }
-
-    /// 轉讓之後，新房主會寫的下一版的紀錄名稱（固定的，可以直接用 ID 讀，不用查詢）。沒轉讓就是 nil。
-    var successorRecordName: String? {
-        guard let next = handedOverTo else { return nil }
-        return Self.recordName(roomID: roomID, version: version + 1, creatorID: next)
-    }
 
     /// 房主同步名單：只加人、不刪人。查詢有延遲，這次沒查到的人不代表離開了；刪人只能靠「移除」。
     func addingMembers(_ ids: [String]) -> RoomConfig {
@@ -102,41 +95,22 @@ struct RoomConfig: Hashable, Sendable {
         !banned.contains(profileID) && (joinCode == code || members.contains(profileID))
     }
 
-    /// 在名單上、但還沒有自己成員紀錄的人（邀請了還沒接受）。
-    func pendingMembers(joined: [String]) -> [String] {
-        members.filter { $0 != ownerID && !joined.contains($0) && !banned.contains($0) }
-    }
 
-    /// 成員自己建的 RoomMember 紀錄。
-    static func memberRecordName(roomID: String, profileID: String) -> String {
-        "\(roomID)_\(profileID)"
-    }
-
-    /// 房主建給某個人的 RoomInvite 紀錄。CloudKit 的紀錄名稱不分類型、一個名稱只能有一筆，
-    /// 所以不能跟成員紀錄同名：以前同名時，房主的邀請佔走了名稱，對方接受時存不了自己的成員紀錄。
-    /// 名稱含寄件人：公開資料庫只有建立者能改，房主換人後新房主才存得了自己的邀請。
-    static func inviteRecordName(roomID: String, from: String, to: String) -> String {
-        "\(roomID)_invite_\(from)_\(to)"
-    }
-
-    /// 舊版用的邀請名稱（跟成員紀錄撞名）。重新邀請時順手刪掉，對方才加得進來。
-    static func legacyInviteRecordName(roomID: String, profileID: String) -> String {
-        memberRecordName(roomID: roomID, profileID: profileID)
-    }
-
-    /// 從所有版本裡找出真的那一筆：第 1 版由誰建都算（房間 ID 是隨機的，猜不到）；
+    /// 從所有版本裡找出真的那一筆：第 1 版認最早建的那個人寫的；
     /// 之後每一版都必須由上一版指定的房主寫，而且上一版真的轉讓了（房主不是自己）。
+    /// 同一個人同一版有兩份（舊版 app 用的名稱和現在的）時，內容看最後改的那份。
     static func current(of configs: [RoomConfig]) -> RoomConfig? {
         let byVersion = Dictionary(grouping: configs, by: \.version)
-        // 第 1 版應該只有一筆；萬一有多筆，取房主就是建立者的那筆。
-        guard var current = byVersion[1]?.sorted(by: { $0.creatorID < $1.creatorID }).first else { return nil }
-        var version = 1
-        while current.ownerID != current.creatorID,
-              let next = byVersion[version + 1]?.first(where: { $0.creatorID == current.ownerID }) {
-            current = next
-            version += 1
+        guard let founder = byVersion[1]?.min(by: { $0.createdAt < $1.createdAt })?.creatorID,
+              var current = latest(byVersion[1], by: founder) else { return nil }
+        while let next = current.handedOverTo, let successor = latest(byVersion[current.version + 1], by: next) {
+            current = successor
         }
         return current
+    }
+
+    private static func latest(_ configs: [RoomConfig]?, by creatorID: String) -> RoomConfig? {
+        configs?.filter { $0.creatorID == creatorID }.max { $0.updatedAt < $1.updatedAt }
     }
 }
 
@@ -151,22 +125,12 @@ struct RoomMemberEntry: Hashable, Sendable {
 
 /// 房主給某個人的邀請。
 struct RoomInvite: Hashable, Sendable {
-    /// 紀錄名稱。15.0 以前的邀請用的是另一種名稱，所以要記下來，不能每次重算。
-    let id: String
     let roomID: String
     let from: String
     let to: String
 
-    init(id: String, roomID: String, from: String, to: String) {
-        self.id = id
-        self.roomID = roomID
-        self.from = from
-        self.to = to
-    }
-
-    init(roomID: String, from: String, to: String) {
-        self.init(id: RoomConfig.inviteRecordName(roomID: roomID, from: from, to: to), roomID: roomID, from: from, to: to)
-    }
+    /// 記住拒絕過哪些邀請用的。寫法跟 16.0 以前的紀錄名稱一樣，那時拒絕過的才不會又跑出來。
+    var id: String { "\(roomID)_invite_\(from)_\(to)" }
 }
 
 enum RoomMembership {

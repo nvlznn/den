@@ -26,10 +26,10 @@ final class CommunityFocusStore {
         defer { isRefreshing = false }
         do {
             let pending = try context.fetch(FetchDescriptor<FocusContribution>(predicate: #Predicate { !$0.uploaded }))
-            if !pending.isEmpty, let accountID = try await database.accountID() {
+            if !pending.isEmpty, try await database.isSignedIn() {
                 for item in pending {
                     try Task.checkCancellation()
-                    try await database.add(seconds: item.seconds, key: item.key, accountID: accountID)
+                    try await database.add(seconds: item.seconds, key: item.key)
                     item.uploaded = true
                     try context.save()
                 }

@@ -31,7 +31,8 @@ extension RoomStore.Room {
             )
         }
         let config = RoomConfig(roomID: "PREVIEW", version: 1, creatorID: "preview0", ownerID: "preview0", name: "Finals Week",
-                                description: "Library crew 📚", joinCode: "preview1", members: members.map(\.id), banned: [], deleted: false)
+                                description: "Library crew 📚", joinCode: "preview1", members: members.map(\.id), banned: [], deleted: false,
+                                createdAt: .now, updatedAt: .now)
         return RoomStore.Room(config: config, members: members)
     }
 }

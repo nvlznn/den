@@ -5,9 +5,11 @@ import Testing
 struct RoomModelsTests {
     private let room = "6F1C2A4E-1B2C-4D3E-8F90-A1B2C3D4E5F6"
 
-    private func config(_ version: Int, creator: String, owner: String, code: String = "abc12345", members: [String] = [], banned: [String] = []) -> RoomConfig {
+    private func config(_ version: Int, creator: String, owner: String, code: String = "abc12345", members: [String] = [], banned: [String] = [],
+                        createdAt: TimeInterval = 0, updatedAt: TimeInterval = 0) -> RoomConfig {
         RoomConfig(roomID: room, version: version, creatorID: creator, ownerID: owner, name: "Room", description: "",
-                   joinCode: code, members: members, banned: banned, deleted: false)
+                   joinCode: code, members: members, banned: banned, deleted: false,
+                   createdAt: Date(timeIntervalSinceReferenceDate: createdAt), updatedAt: Date(timeIntervalSinceReferenceDate: updatedAt))
     }
 
     private func entry(_ id: String, code: String, at seconds: TimeInterval) -> RoomMemberEntry {
@@ -33,10 +35,20 @@ struct RoomModelsTests {
         #expect(RoomConfig.current(of: []) == nil)
     }
 
-    @Test func successorIsTheNewOwnersNextVersion() {
-        #expect(config(1, creator: "a", owner: "a").successorRecordName == nil)
-        #expect(config(1, creator: "a", owner: "b").successorRecordName == "\(room)_v2_b")
-        #expect(config(2, creator: "b", owner: "b").recordName == "\(room)_v2_b")
+    @Test func theFirstVersionWrittenFirstIsTheRoom() {
+        // 誰都能寫一筆第一版；最早建立的才是真的房主建的。
+        let real = config(1, creator: "a", owner: "a", createdAt: 1)
+        let fake = config(1, creator: "mallory", owner: "mallory", createdAt: 2)
+        #expect(RoomConfig.current(of: [fake, real]) == real)
+    }
+
+    @Test func theLatestEditWins() {
+        // 舊版 app 和新版各存過一筆：同一個人的同一版，用最後改的。
+        let old = config(1, creator: "a", owner: "a", createdAt: 1, updatedAt: 1)
+        var edited = config(1, creator: "a", owner: "a", createdAt: 3, updatedAt: 4)
+        edited.name = "Edited"
+        #expect(RoomConfig.current(of: [edited, old]) == edited)
+        #expect(RoomConfig.current(of: [old, edited]) == edited)
     }
 
     @Test func ownerSyncOnlyAddsMembers() {

@@ -15,7 +15,7 @@ struct DenApp: App {
 
     @State private var controller = FocusController(timer: FocusTimer(), presence: SystemTimerPresence(), otherDevices: OtherDeviceTimers())
     @State private var eggStore = EggStore(gateway: StoreKitGateway())
-    @State private var community = CommunityFocusStore(database: CloudKitCommunityDatabase(containerID: cloudContainerID))
+    @State private var community: CommunityFocusStore
     @State private var social: SocialStore
     @State private var rooms: RoomStore
     @State private var network = NetworkMonitor()
@@ -35,7 +35,9 @@ struct DenApp: App {
             CountdownNotifier.shared.becomeDelegate()
             SettingsSync.start()
         }
-        let database = CloudKitSocialDatabase(containerID: Self.cloudContainerID)
+        let secret = NameSecret(containerID: Self.cloudContainerID)
+        _community = State(initialValue: CommunityFocusStore(database: CloudKitCommunityDatabase(containerID: Self.cloudContainerID, secret: secret)))
+        let database = CloudKitSocialDatabase(containerID: Self.cloudContainerID, secret: secret)
         let memory = CloudSocialMemory()
         let social = SocialStore(database: database, memory: memory)
         _social = State(initialValue: social)

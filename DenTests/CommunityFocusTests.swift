@@ -15,13 +15,13 @@ final class FakeCommunityDatabase: CommunityDatabase {
     /// 傳成功這麼多筆之後就斷線。
     var uploadsBeforeOffline = Int.max
 
-    func accountID() async throws -> String? {
+    func isSignedIn() async throws -> Bool {
         if isOffline { throw Offline() }
         accountLookups += 1
-        return signedIn ? "_me" : nil
+        return signedIn
     }
 
-    func add(seconds: Double, key: String, accountID: String) async throws {
+    func add(seconds: Double, key: String) async throws {
         if isOffline || uploadsBeforeOffline == 0 { throw Offline() }
         uploadsBeforeOffline -= 1
         if contributions[key] == nil { contributions[key] = seconds }
@@ -103,12 +103,5 @@ struct CommunityFocusTests {
         #expect(reopened.totalSeconds == 100)
         await reopened.refresh(context: context)
         #expect(reopened.totalSeconds == 100)
-    }
-
-    @Test func publicIDsAreStableAndSeparatePerAccount() {
-        let id = CloudKitCommunityDatabase.recordName(accountID: "_amy", key: "k")
-        #expect(id == CloudKitCommunityDatabase.recordName(accountID: "_amy", key: "k"))
-        #expect(id != CloudKitCommunityDatabase.recordName(accountID: "_ben", key: "k"))
-        #expect(id.count == 64 && !id.contains("amy"))
     }
 }

@@ -125,14 +125,14 @@ final class SocialStore {
         guard let myID = me?.id else { return }
         blocked = memory.blockedPeople
         do {
-            // 查詢有延遲，剛送的邀請、剛接受的朋友可能還查不到；只拿來發現新的人。
-            // 每個可能有關係的人都再用 ID 直接讀，結果才即時、準確。
+            // 別人送給我的只能查詢，剛送、剛接受的要過一陣子才看得到。
+            // 我送出的即時。
+            let theirs = try await database.edges(to: myID)
             var candidates = memory.knownPeople.union(friends.map(\.id)).union(requests.map(\.id)).union(outgoing)
-            if let found = try? await database.edges(from: myID) { candidates.formUnion(found.map(\.to)) }
-            if let found = try? await database.edges(to: myID) { candidates.formUnion(found.map(\.from)) }
+                .union(theirs.map(\.from))
             candidates.remove(myID)
 
-            let edges = try await database.edges(between: myID, and: candidates)
+            let edges = try await database.myEdges(including: candidates) + theirs
             let graph = FriendGraph.resolve(
                 myID: myID, edges: edges, dismissed: memory.dismissedPeople, blocked: blockedIDs
             )
@@ -224,8 +224,7 @@ final class SocialStore {
     func deleteProfile() async throws(SaveError) {
         guard let me else { return }
         do {
-            let people = memory.knownPeople.union(try await database.edges(from: me.id).map(\.to))
-            try await database.deleteProfile(me, edgesTo: people)
+            try await database.deleteProfile(me, edgesTo: memory.knownPeople)
         } catch {
             throw .failed
         }
@@ -305,7 +304,7 @@ final class SocialStore {
         guard let me else { return false }
         do {
             // 對方已經加過我（包括我拒絕過、或清單還沒載入）：這次是接受。用 iCloud 上的為準。
-            let theirs = try await database.edges(between: me.id, and: [id]).contains { $0.from == id }
+            let theirs = try await database.edges(to: me.id).contains { $0.from == id }
             let notice = FriendNotice(senderHandle: me.handle, accepts: theirs)
             try await database.saveEdge(FriendEdge(from: me.id, to: id), notice: notice)
         } catch {
@@ -361,9 +360,9 @@ final class SocialStore {
     }
 
     private func deleteMyEdge(to id: String) async -> Bool {
-        guard let me else { return false }
+        guard me != nil else { return false }
         do {
-            try await database.deleteEdge(FriendEdge(from: me.id, to: id))
+            try await database.deleteEdge(to: id)
             return true
         } catch {
             return false

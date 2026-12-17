@@ -10,8 +10,8 @@ protocol SocialMemory: AnyObject {
     /// 拒絕過或移除過的人。
     var dismissedPeople: Set<String> { get set }
     var blockedPeople: [BlockedPerson] { get set }
-    /// 我加入的房間：房間 ID → 最後知道的設定紀錄名稱。
-    var joinedRooms: [String: String] { get set }
+    /// 我加入的房間 ID。
+    var joinedRooms: Set<String> { get set }
     /// 拒絕過的房間邀請。
     var dismissedInvites: Set<String> { get set }
 }
