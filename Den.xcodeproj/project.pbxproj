@@ -503,7 +503,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DenLiveActivity/DenLiveActivity.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 6KB6SVY565;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = DenLiveActivity/Info.plist;
@@ -527,7 +527,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DenLiveActivity/DenLiveActivity.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 6KB6SVY565;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = DenLiveActivity/Info.plist;
