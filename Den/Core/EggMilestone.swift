@@ -1,5 +1,5 @@
 /// 免費蛋的兩條路：朋友數和等級。每過一個門檻可以領一顆，每個門檻只能領一次。
-enum EggMilestone: Sendable {
+enum EggMilestone: Sendable, CaseIterable {
     case friends, level
 
     /// 前面幾個門檻寫死，之後照最後的間隔一直加下去。

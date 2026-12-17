@@ -9,7 +9,7 @@ struct AddEggSheet: View {
     @Environment(EggStore.self) private var store
     @Environment(SocialStore.self) private var social
     @Query private var purchases: [EggPurchase]
-    @Query private var sessions: [FocusSession]
+    private let badge = FreeEggBadge()
     @State private var color: EggColor = .white
     @State private var error: String?
 
@@ -18,14 +18,7 @@ struct AddEggSheet: View {
     private func hasRoom(for color: EggColor) -> Bool {
         collection.order.contains { color.characterIDs.contains($0) && !collection.ownedIDs.contains($0) && !reservedIDs.contains($0) }
     }
-    /// 沒建社交檔案就是 0 個朋友。
-    private var friendCount: Int { social.friends.count }
-    private func value(for milestone: EggMilestone) -> Int {
-        switch milestone {
-        case .friends: friendCount
-        case .level: Level(sessions: sessions).number
-        }
-    }
+    private func value(for milestone: EggMilestone) -> Int { badge.value(for: milestone) }
     private func hasReached(_ milestone: EggMilestone) -> Bool {
         collection.eggsAvailable(milestone, at: value(for: milestone)) > 0
     }
@@ -83,6 +76,7 @@ struct AddEggSheet: View {
                 // 用過社交功能的人才去抓朋友數。
                 if social.hasProfileFlag { await social.load() }
             }
+            .task(id: badge.values) { badge.markSeen() }
             .onChange(of: collection.ownedIDs + reservedIDs.sorted(), initial: true) { _, _ in
                 if collection.isFull { dismiss() }
                 if !hasRoom(for: color) {

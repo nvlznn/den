@@ -11,6 +11,7 @@ struct CharacterSheet: View {
     @State private var renamingID: String?
     @State private var newName = ""
     @State private var error: String?
+    private let badge = FreeEggBadge()
 
     private var library: CharacterLibrary? { libraries.first }
 
@@ -32,9 +33,15 @@ struct CharacterSheet: View {
                     }
                     if !collection.isFull {
                         Section {
+                            let hasNewEggs = badge.isShowing(for: collection)
                             Button { isAddingEgg = true } label: {
-                                Label("Add New Egg", systemImage: "plus.circle.fill")
+                                HStack {
+                                    Label("Add New Egg", systemImage: "plus.circle.fill")
+                                    Spacer()
+                                    if hasNewEggs { FreeEggDot() }
+                                }
                             }
+                            .accessibilityValue(hasNewEggs ? FreeEggDot.accessibilityValue : "")
                         }
                     }
                     // 和 Statistics 一樣包含手動補的紀錄，所以會比上面每隻加起來多。

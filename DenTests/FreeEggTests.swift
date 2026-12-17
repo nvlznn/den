@@ -77,4 +77,52 @@ struct FreeEggTests {
             #expect(!screen.isShowing("1 / 1"))
         }
     }
+
+    /// 達成門檻：Character 和 Add New Egg 有紅點；打開 Add Egg 一次就熄，沒領也一樣。
+    @Test func dotStaysUntilAddEggIsOpened() async throws {
+        let (app, library) = try start()
+        let end = Date.now.addingTimeInterval(-60)
+        app.container.mainContext.insert(FocusSession(startedAt: end.addingTimeInterval(-Level.secondsPerLevel), endedAt: end))
+        let dot = FreeEggDot.accessibilityValue
+        try await app.show(HomeView()) { window in
+            let screen = ScreenDriver(window)
+            _ = try await screen.wait(for: "the dot on Character") { screen.value(of: "Character")?.contains(dot) == true ? true : nil }
+        }
+        try await app.show(CharacterSheet(characterID: .constant(""))) { window in
+            let screen = ScreenDriver(window)
+            _ = try await screen.wait(for: "the dot on Add New Egg") { screen.value(of: "Add New Egg") == dot ? true : nil }
+        }
+        try await app.show(AddEggSheet(library: library, selectedCharacterID: .constant(""))) { window in
+            try await waitToSee("Claim", on: ScreenDriver(window))
+        }
+        try await app.show(CharacterSheet(characterID: .constant(""))) { window in
+            let screen = ScreenDriver(window)
+            try await waitToSee("Add New Egg", on: screen)
+            #expect(screen.value(of: "Add New Egg") == "")
+        }
+        try await app.show(HomeView()) { window in
+            let screen = ScreenDriver(window)
+            try await waitToSee("Character", on: screen)
+            #expect(screen.value(of: "Character")?.contains(dot) == false)
+        }
+        #expect(library.collection.levelEggIDs.isEmpty)
+    }
+
+    /// Add Egg 開著的時候朋友才載入完：載入後達成的門檻也算看過，關掉後不會再亮。
+    @Test func friendsLoadedWhileOpenCountAsSeen() async throws {
+        let (app, library) = try start()
+        try await app.me.social.createProfile(handle: "myself", displayName: "Me", stats: .empty, characterID: "mochi")
+        try await app.show(AddEggSheet(library: library, selectedCharacterID: .constant(""))) { window in
+            let screen = ScreenDriver(window)
+            try await waitToSee("0 / 2", on: screen)
+            try await befriend("amy", app)
+            try await befriend("ben", app)
+            try await waitToSee("Claim", on: screen)
+        }
+        try await app.show(CharacterSheet(characterID: .constant(""))) { window in
+            let screen = ScreenDriver(window)
+            try await waitToSee("Add New Egg", on: screen)
+            #expect(screen.value(of: "Add New Egg") == "")
+        }
+    }
 }

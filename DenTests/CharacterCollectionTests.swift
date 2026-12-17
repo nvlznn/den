@@ -37,6 +37,19 @@ struct CharacterCollectionTests {
         }
     }
 
+    /// 紅點：舊使用者第一次更新就亮；看過就熄，有沒有領都一樣；達成新的門檻再亮。
+    @Test func newEggDotFollowsWhatWasSeen() {
+        var collection = CharacterCollection(shuffledIDs: ids)
+        _ = collection.claimFreeEgg(color: .white)
+        #expect(collection.hasNewEggs(.friends, at: 5, seen: 0))
+        #expect(!collection.hasNewEggs(.friends, at: 5, seen: 2))
+        #expect(collection.hasNewEggs(.friends, at: 15, seen: 2))
+        // 都領完了就不亮，就算沒看過。
+        _ = collection.claimEgg(.friends, at: 5, color: .black)
+        _ = collection.claimEgg(.friends, at: 5, color: .black)
+        #expect(!collection.hasNewEggs(.friends, at: 5, seen: 0))
+    }
+
     @Test func milestoneEggsAccumulateUntilFullAndSurviveCoding() throws {
         var collection = CharacterCollection(shuffledIDs: ids)
         // 第一顆還沒領之前，不能用門檻換（那顆是免費的）。

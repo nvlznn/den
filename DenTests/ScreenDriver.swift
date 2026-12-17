@@ -92,6 +92,11 @@ struct ScreenDriver {
 
     var alertField: UITextField? { (top as? UIAlertController)?.textFields?.first }
 
+    /// 那一項念給讀螢幕的人聽的值（例如紅點）。
+    func value(of label: String) -> String? {
+        elements(in: top.view).last { $0.accessibilityLabel == label }?.accessibilityValue
+    }
+
     func isShowing(_ text: String) -> Bool {
         elements(in: top.view).contains { $0.accessibilityLabel == text }
     }

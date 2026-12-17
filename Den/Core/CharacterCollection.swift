@@ -88,6 +88,11 @@ struct CharacterCollection: Codable, Equatable, Sendable {
         return max(0, milestone.reached(at: value) - claimedIDs(milestone).count)
     }
 
+    /// 紅點：還有蛋可領，而且達成的門檻比 `seen`（上次打開 Add Egg 時達成的數目）多。
+    func hasNewEggs(_ milestone: EggMilestone, at value: Int, seen: Int) -> Bool {
+        eggsAvailable(milestone, at: value) > 0 && milestone.reached(at: value) > seen
+    }
+
     /// 下一顆蛋要達到的數字。
     func nextGoal(_ milestone: EggMilestone) -> Int {
         milestone.goal(claimedIDs(milestone).count)

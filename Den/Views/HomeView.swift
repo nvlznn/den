@@ -16,6 +16,7 @@ struct HomeView: View {
     @AppStorage("characterID") private var characterID = PetSprites.defaultCharacterID
 
     @State private var isChoosingCharacter = false
+    private let freeEggs = FreeEggBadge()
     @State private var isChoosingTag = false
     @State private var isConfirmingAbort = false
     @State private var error: String?
@@ -142,7 +143,8 @@ struct HomeView: View {
                 }
 
                 Section("Focus") {
-                    SettingRow(title: "Character", value: libraries.first?.collection.name(for: character.id) ?? displayedCharacter.name) {
+                    SettingRow(title: "Character", value: libraries.first?.collection.name(for: character.id) ?? displayedCharacter.name,
+                               hasDot: libraries.first.map { freeEggs.isShowing(for: $0.collection) } ?? false) {
                         isChoosingCharacter = true
                     }
                     SettingRow(title: "Tag", value: selectedTag?.name ?? "–") {
@@ -285,6 +287,7 @@ private struct SegmentedProgressBar: View {
 private struct SettingRow: View {
     let title: LocalizedStringKey
     let value: String
+    var hasDot = false
     let action: () -> Void
 
     var body: some View {
@@ -294,6 +297,7 @@ private struct SettingRow: View {
                 Text(title)
                     .foregroundStyle(Color.primary)
                 Spacer()
+                if hasDot { FreeEggDot() }
                 Text(value)
                     .foregroundStyle(Color.secondary)
                 Image(systemName: "chevron.right")
@@ -303,7 +307,7 @@ private struct SettingRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(value)
+        .accessibilityValue(hasDot ? "\(value), \(FreeEggDot.accessibilityValue)" : value)
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -427,9 +431,11 @@ private struct TagPopoverList: View {
 #Preview {
     let database = CloudKitSocialDatabase(containerID: "")
     let memory = CloudSocialMemory()
+    let social = SocialStore(database: database, memory: memory)
     HomeView()
         .environment(FocusController(timer: FocusTimer(), presence: SystemTimerPresence(), otherDevices: OtherDeviceTimers()))
-        .environment(RoomStore(social: SocialStore(database: database, memory: memory), database: database, memory: memory))
+        .environment(social)
+        .environment(RoomStore(social: social, database: database, memory: memory))
         .environment(NetworkMonitor())
         .modelContainer(for: [FocusSession.self, FocusTag.self], inMemory: true)
 }
