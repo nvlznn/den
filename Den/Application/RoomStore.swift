@@ -313,8 +313,6 @@ final class RoomStore {
 
     /// 轉讓給另一個成員，然後自己離開。新房主下次打開房間時接手。
     func transfer(_ room: Room, to newOwner: String) async -> Bool {
-        // 上次已經轉讓成功、只差離開：房間不是我的了，不能再改設定。
-        if let current = rooms.first(where: { $0.id == room.id }), !current.isOwner(myID) { return await leave(room) }
         var config = room.config
         config.ownerID = newOwner
         config.members.removeAll { $0 == myID }

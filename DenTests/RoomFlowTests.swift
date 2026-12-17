@@ -302,7 +302,7 @@ struct RoomFlowTests {
     @Test func transferInterruptedBeforeLeavingCanBeFinished() async throws {
         let amy = try await signUp("amy"), ben = try await signUp("ben"), cat = try await signUp("cat")
         let id = try await openRoom(amy, ben)
-        // ben 是接手的房主，不是建立者：轉讓之後就沒有權限再改設定。
+        // ben 是接手的房主，再轉讓給 cat。
         #expect(await amy.rooms.transfer(try room(id, of: amy), to: "ben"))
         await ben.rooms.reload(id)
         #expect(await ben.rooms.invite(["cat"], to: try room(id, of: ben)))
