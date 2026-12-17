@@ -9,6 +9,7 @@ import Testing
 /// 只在 iOS 27 以上、而且不是 Mac 上跑：
 /// - iOS 26.3–26.5 的模擬器用 xcodebuild 跑時 SKTestSession 壞掉（Apple FB22237318），其他 26.x 沒驗證過。
 /// - Mac（Designed for iPad）沒有 StoreKit 測試憑證。
+/// - 剛建立或剛清空的模擬器，前幾次購買會跳出系統的「登入 Apple 帳號」而超時（Apple 的問題），同一台多跑幾次就正常。Ino 決定保留整個測試。
 /// 付款流程本身的行為測試在 EggStoreTests（假付款，每個版本都跑）。
 @Suite(.serialized, .timeLimit(.minutes(1)), .enabled(if: StoreKitIntegration.isAvailable))
 @MainActor

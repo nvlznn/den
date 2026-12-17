@@ -68,7 +68,7 @@ final class EggStore {
 
     func purchase(color: EggColor, library: CharacterLibrary, context: ModelContext) async -> String? {
         self.context = context
-        guard !isBusy, product != nil, !library.collection.canClaimFreeEgg else { return nil }
+        guard !isBusy, product != nil, !library.collection.needsFirstEgg else { return nil }
         isBusy = true
         defer { isBusy = false }
         let intent: EggPurchase

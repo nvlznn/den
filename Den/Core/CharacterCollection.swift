@@ -70,10 +70,10 @@ struct CharacterCollection: Codable, Equatable, Sendable {
         CharacterRanking.sorted(ownedIDs, totals: totals)
     }
 
-    var needsFirstEgg: Bool { freeIDs.isEmpty && legacyIDs.isEmpty && !isFull }
+    /// 只有第一顆蛋免費，而且只給一隻角色都沒有的人（開 app 時的「選第一顆蛋」）。
+    /// 已經有角色的人（不管角色怎麼來的）不會再有免費蛋。
+    var needsFirstEgg: Bool { ownedIDs.isEmpty }
     var isFull: Bool { ownedIDs.count == order.count }
-    /// 只有第一顆蛋免費。以前已經領過兩顆免費蛋的人照舊保留。
-    var canClaimFreeEgg: Bool { freeIDs.isEmpty && !isFull }
 
     func claimedIDs(_ milestone: EggMilestone) -> [String] {
         switch milestone {
@@ -100,7 +100,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
 
     /// 第一顆免費蛋要先領。
     mutating func claimEgg(_ milestone: EggMilestone, at value: Int, color: EggColor) -> String? {
-        guard !canClaimFreeEgg, eggsAvailable(milestone, at: value) > 0,
+        guard !needsFirstEgg, eggsAvailable(milestone, at: value) > 0,
               let slot = nextSlot(of: color), let id = characterID(for: slot) else { return nil }
         switch milestone {
         case .friends: friendEggIDs.append(id)
@@ -126,12 +126,12 @@ struct CharacterCollection: Codable, Equatable, Sendable {
     }
 
     func nextPaidEgg(of color: EggColor) -> EggSlot? {
-        guard !canClaimFreeEgg else { return nil }
+        guard !needsFirstEgg else { return nil }
         return nextSlot(of: color)
     }
 
     mutating func claimFreeEgg(color: EggColor) -> String? {
-        guard canClaimFreeEgg, let slot = nextSlot(of: color), let id = characterID(for: slot) else { return nil }
+        guard needsFirstEgg, let slot = nextSlot(of: color), let id = characterID(for: slot) else { return nil }
         freeIDs.append(id)
         return id
     }

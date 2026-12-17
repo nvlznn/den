@@ -63,18 +63,20 @@ struct FreeEggTests {
         #expect(library.collection.claimedIDs(.level).count == 1)
     }
 
-    /// 新手那顆還沒領、但已經過門檻：要看到 Claim（先領上面那顆才能按），不能出現「1 / 1」。
-    @Test func reachedGoalsShowClaimBeforeTheFirstEgg() async throws {
+    /// 蛋出現之前就有角色的人（舊格式：免費蛋 0 顆、舊角色 1 隻）：沒有免費蛋可領，過了門檻的 Claim 照樣能按。
+    @Test func playersFromBeforeEggsGetNoFreeEggButCanClaim() async throws {
         let app = try TestApp()
-        let library = CharacterLibrary(collection: CharacterCollection(shuffledIDs: PetSprites.characters.map(\.id)))
+        let json = #"{"order":["fangfang","mochi","orb","drop","cloud","doudou"],"revealed":["fangfang"],"freeCount":0,"legacyCount":1,"paidSlots":[]}"#
+        let library = CharacterLibrary(collection: try JSONDecoder().decode(CharacterCollection.self, from: Data(json.utf8)))
         app.container.mainContext.insert(library)
         let end = Date.now.addingTimeInterval(-60)
         app.container.mainContext.insert(FocusSession(startedAt: end.addingTimeInterval(-Level.secondsPerLevel), endedAt: end))
         try await app.show(AddEggSheet(library: library, selectedCharacterID: .constant(""))) { window in
             let screen = ScreenDriver(window)
             try await waitToSee("Claim", on: screen)
-            #expect(screen.isShowing("Add · Free"))
-            #expect(!screen.isShowing("1 / 1"))
+            #expect(!screen.isShowing("Add · Free"))
+            try await screen.press("Claim")
+            _ = try await screen.wait(for: "the level egg") { library.collection.claimedIDs(.level).count == 1 ? true : nil }
         }
     }
 

@@ -22,7 +22,6 @@ struct AddEggSheet: View {
     private func hasReached(_ milestone: EggMilestone) -> Bool {
         collection.eggsAvailable(milestone, at: value(for: milestone)) > 0
     }
-    /// 新手的第一顆蛋還沒領時，上面的按鈕是免費領，不能買（EggStore 也會擋）。
     private var canBuy: Bool { !store.isBusy && hasRoom(for: color) && store.product != nil }
     private var buyTitle: String {
         if let product = store.product { return String(localized: "Buy · \(product.displayPrice)") }
@@ -38,23 +37,14 @@ struct AddEggSheet: View {
                         .disabled(store.isBusy)
                     Text("Hatch a new friend!")
                         .font(.footnote).foregroundStyle(.secondary)
-                    Group {
-                        if collection.canClaimFreeEgg {
-                            Button { claim(nil) } label: {
-                                Text("Add · Free").fontWeight(.semibold).frame(maxWidth: .infinity)
-                            }
-                            .disabled(store.isBusy || !hasRoom(for: color))
-                        } else {
-                            Button { Task { await buy() } } label: {
-                                HStack {
-                                    if store.isBusy { ProgressView() }
-                                    Text(buyTitle).fontWeight(.semibold)
-                                }
-                                .frame(maxWidth: .infinity)
-                            }
-                            .disabled(!canBuy)
+                    Button { Task { await buy() } } label: {
+                        HStack {
+                            if store.isBusy { ProgressView() }
+                            Text(buyTitle).fontWeight(.semibold)
                         }
+                        .frame(maxWidth: .infinity)
                     }
+                    .disabled(!canBuy)
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
                     .controlSize(.large)
@@ -118,11 +108,10 @@ struct AddEggSheet: View {
             Text(title)
             Spacer()
             if hasReached(milestone) {
-                // 新手那顆還沒領時先領上面那顆，這裡暫時不能按。
                 Button("Claim") { claim(milestone) }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
-                    .disabled(store.isBusy || !hasRoom(for: color) || collection.canClaimFreeEgg)
+                    .disabled(store.isBusy || !hasRoom(for: color))
             } else {
                 Text(verbatim: "\(value(for: milestone)) / \(collection.nextGoal(milestone))")
                     .monospacedDigit()
@@ -133,15 +122,9 @@ struct AddEggSheet: View {
         .frame(minHeight: 52)
     }
 
-    /// `nil` 是新手的第一顆蛋。
-    private func claim(_ milestone: EggMilestone?) {
+    private func claim(_ milestone: EggMilestone) {
         do {
-            let claimed = if let milestone {
-                try library.claimEgg(milestone, at: value(for: milestone), color: color, context: modelContext)
-            } else {
-                try library.claimFirstEgg(color: color, context: modelContext)
-            }
-            guard let claimed else { return }
+            guard let claimed = try library.claimEgg(milestone, at: value(for: milestone), color: color, context: modelContext) else { return }
             selectedCharacterID = claimed
             SettingsSync.push(.characterID, claimed)
             dismiss()

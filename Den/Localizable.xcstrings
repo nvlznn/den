@@ -1333,16 +1333,6 @@
         }
       }
     },
-    "Add · Free" : {
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增 · 免費"
-          }
-        }
-      }
-    },
     "Add New Egg" : {
       "localizations" : {
         "zh-Hant" : {

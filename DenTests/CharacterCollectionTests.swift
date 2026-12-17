@@ -85,11 +85,31 @@ struct CharacterCollectionTests {
         #expect(collection.nextGoal(.friends) == 2)
     }
 
+    /// 舊格式裡免費蛋和舊角色是分開記的：有舊角色、免費蛋 0 顆的人也不能再領免費蛋，買蛋和門檻蛋都照常。
+    @Test func playersFromBeforeEggsHaveNoFreeEgg() throws {
+        let json = #"{"order":["fangfang","mochi","orb","drop","cloud","doudou"],"revealed":["fangfang"],"freeCount":0,"legacyCount":1,"paidSlots":[]}"#
+        var collection = try JSONDecoder().decode(CharacterCollection.self, from: Data(json.utf8))
+        #expect(collection.ownedIDs == ["fangfang"])
+        #expect(!collection.needsFirstEgg)
+        #expect(collection.claimFreeEgg(color: .white) == nil)
+        #expect(collection.nextPaidEgg(of: .white) != nil)
+        #expect(collection.claimEgg(.level, at: 1, color: .white) != nil)
+    }
+
+    /// 角色只有買來的（很早期的開發版本）：也不能再領免費蛋。
+    @Test func playersWithOnlyBoughtEggsHaveNoFreeEgg() throws {
+        let json = #"{"order":["fangfang","mochi","orb","drop","cloud","doudou"],"revealed":[],"freeCount":0,"legacyCount":0,"paidSlots":[0]}"#
+        var collection = try JSONDecoder().decode(CharacterCollection.self, from: Data(json.utf8))
+        #expect(!collection.ownedIDs.isEmpty)
+        #expect(!collection.needsFirstEgg)
+        #expect(collection.claimFreeEgg(color: .white) == nil)
+    }
+
     @Test func playersWhoClaimedTwoFreeEggsKeepThem() throws {
         let json = #"{"order":["fangfang","mochi","orb","drop","cloud","doudou"],"freeIDs":["mochi","orb"],"legacyIDs":[],"paidEggs":[],"purchasedIDs":[],"revealed":[]}"#
         let collection = try JSONDecoder().decode(CharacterCollection.self, from: Data(json.utf8))
         #expect(Set(collection.ownedIDs) == ["mochi", "orb"])
-        #expect(!collection.canClaimFreeEgg)
+        #expect(!collection.needsFirstEgg)
         #expect(collection.eggsAvailable(.friends, at: 5) == 2)
     }
 
@@ -207,7 +227,7 @@ struct CharacterCollectionTests {
         let collection = CharacterCollection(legacyIDs: ids, shuffledIDs: ids.shuffled())
         #expect(collection.isFull)
         #expect(collection.paidEggs.isEmpty)
-        #expect(!collection.canClaimFreeEgg)
+        #expect(!collection.needsFirstEgg)
     }
 
     @Test func listIsRankedByFocusTimeAndTiesFollowTheDeck() {
