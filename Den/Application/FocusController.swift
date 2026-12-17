@@ -170,7 +170,7 @@ final class FocusController {
         let pieces = finished.fillingGaps(around: taken)
         guard !pieces.isEmpty else { return nil }
         let duration = pieces.reduce(0) { $0 + $1.duration }
-        let before = Level(totalSeconds: Level.totalSeconds(in: sessions, isManual: \.isManual, duration: \.duration))
+        let before = Level(sessions: sessions)
 
         // 標籤被刪掉了或找不到時，補第一個，每筆紀錄一定要有標籤。
         let sessionTag = TagMaintenance.tagOrFallback(id: finished.tagID, context: context)

@@ -31,8 +31,10 @@ struct CharacterCollection: Codable, Equatable, Sendable {
     private(set) var legacyIDs: Set<String>
     var paidEggs: Set<EggSlot> = [] // Previous non-consumable development purchases.
     var purchasedIDs: Set<String> = []
-    /// 用朋友換到的蛋：每 5 個朋友一顆。
+    /// 朋友數過門檻領到的蛋（以前是每 5 個朋友一顆，領過的照算）。
     private(set) var friendEggIDs: [String] = []
+    /// 等級過門檻領到的蛋。
+    private(set) var levelEggIDs: [String] = []
     var revealed: Set<String>
     /// Names the user gave after hatching. Missing means the species name.
     private(set) var nicknames: [String: String] = [:]
@@ -41,7 +43,6 @@ struct CharacterCollection: Codable, Equatable, Sendable {
     private var legacyDisplayOrder: [String] = []
 
     static let maxNameLength = 20
-    static let friendsPerEgg = 5
 
     init(legacyIDs: [String] = [], shuffledIDs: [String]) {
         var seen = Set<String>()
@@ -61,7 +62,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
     }
 
     var ownedWithoutPurchaseIDs: Set<String> {
-        Set(freeIDs).union(legacyIDs).union(friendEggIDs).union(paidEggs.compactMap(characterID(for:)))
+        Set(freeIDs).union(legacyIDs).union(friendEggIDs).union(levelEggIDs).union(paidEggs.compactMap(characterID(for:)))
     }
 
     /// 角色列表的順序：專注時間由多到少，時間一樣就照蛋的抽取順序（`order`）。使用者不能自己排。
@@ -74,16 +75,32 @@ struct CharacterCollection: Codable, Equatable, Sendable {
     /// 只有第一顆蛋免費。以前已經領過兩顆免費蛋的人照舊保留。
     var canClaimFreeEgg: Bool { freeIDs.isEmpty && !isFull }
 
-    /// 用朋友能換幾顆：目前朋友數每 5 個一顆，扣掉已經換過的。朋友變少不會收回已經換的蛋。
-    func friendEggsAvailable(friendCount: Int) -> Int {
-        guard !isFull else { return 0 }
-        return max(0, friendCount / Self.friendsPerEgg - friendEggIDs.count)
+    func claimedIDs(_ milestone: EggMilestone) -> [String] {
+        switch milestone {
+        case .friends: friendEggIDs
+        case .level: levelEggIDs
+        }
     }
 
-    mutating func claimFriendEgg(color: EggColor, friendCount: Int) -> String? {
-        guard !canClaimFreeEgg, friendEggsAvailable(friendCount: friendCount) > 0,
+    /// 還能領幾顆：過了的門檻扣掉已經領的。朋友變少不會收回已經領的蛋，也不會多給。
+    func eggsAvailable(_ milestone: EggMilestone, at value: Int) -> Int {
+        guard !isFull else { return 0 }
+        return max(0, milestone.reached(at: value) - claimedIDs(milestone).count)
+    }
+
+    /// 下一顆蛋要達到的數字。
+    func nextGoal(_ milestone: EggMilestone) -> Int {
+        milestone.goal(claimedIDs(milestone).count)
+    }
+
+    /// 第一顆免費蛋要先領。
+    mutating func claimEgg(_ milestone: EggMilestone, at value: Int, color: EggColor) -> String? {
+        guard !canClaimFreeEgg, eggsAvailable(milestone, at: value) > 0,
               let slot = nextSlot(of: color), let id = characterID(for: slot) else { return nil }
-        friendEggIDs.append(id)
+        switch milestone {
+        case .friends: friendEggIDs.append(id)
+        case .level: levelEggIDs.append(id)
+        }
         return id
     }
 
@@ -160,7 +177,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
 
     // Preserve data from the earlier single-color development build as well.
     private enum CodingKeys: String, CodingKey {
-        case order, freeIDs, legacyIDs, paidEggs, purchasedIDs, friendEggIDs, revealed, nicknames, displayOrder, freeCount, legacyCount, paidSlots
+        case order, freeIDs, legacyIDs, paidEggs, purchasedIDs, friendEggIDs, levelEggIDs, revealed, nicknames, displayOrder, freeCount, legacyCount, paidSlots
     }
 
     init(from decoder: Decoder) throws {
@@ -169,6 +186,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
         revealed = try data.decode(Set<String>.self, forKey: .revealed)
         purchasedIDs = try data.decodeIfPresent(Set<String>.self, forKey: .purchasedIDs) ?? []
         friendEggIDs = try data.decodeIfPresent([String].self, forKey: .friendEggIDs) ?? []
+        levelEggIDs = try data.decodeIfPresent([String].self, forKey: .levelEggIDs) ?? []
         nicknames = try data.decodeIfPresent([String: String].self, forKey: .nicknames) ?? [:]
         legacyDisplayOrder = try data.decodeIfPresent([String].self, forKey: .displayOrder) ?? []
         if let free = try data.decodeIfPresent([String].self, forKey: .freeIDs) {
@@ -194,6 +212,7 @@ struct CharacterCollection: Codable, Equatable, Sendable {
         try data.encode(paidEggs, forKey: .paidEggs)
         try data.encode(purchasedIDs, forKey: .purchasedIDs)
         if !friendEggIDs.isEmpty { try data.encode(friendEggIDs, forKey: .friendEggIDs) }
+        if !levelEggIDs.isEmpty { try data.encode(levelEggIDs, forKey: .levelEggIDs) }
         try data.encode(revealed, forKey: .revealed)
         if !nicknames.isEmpty { try data.encode(nicknames, forKey: .nicknames) }
         if !legacyDisplayOrder.isEmpty { try data.encode(legacyDisplayOrder, forKey: .displayOrder) }

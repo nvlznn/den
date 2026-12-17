@@ -72,7 +72,7 @@ struct FirstEggView: View {
 
     private func choose() {
         do {
-            guard let id = try library.claimEgg(color: color, friendCount: 0, context: modelContext) else { return }
+            guard let id = try library.claimFirstEgg(color: color, context: modelContext) else { return }
             selectedCharacterID = id
             if syncsChoice { SettingsSync.push(.characterID, id) }
             guidePending = true

@@ -13,7 +13,7 @@ struct EggStoreTests {
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         var collection = CharacterCollection(shuffledIDs: ids)
         let free = collection.claimFreeEgg(color: .white)
-        let earned = collection.claimFriendEgg(color: .black, friendCount: CharacterCollection.friendsPerEgg)
+        let earned = collection.claimEgg(.friends, at: 2, color: .black)
         #expect(free != nil && earned != nil)
         let library = CharacterLibrary(collection: collection)
         container.mainContext.insert(library)

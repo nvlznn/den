@@ -53,14 +53,22 @@ final class CharacterLibrary {
         return library
     }
 
-    /// 領一顆免費蛋；第一顆領過之後改用朋友數換。領不到回傳 nil，存不進去就還原並丟出錯誤。
+    /// 新手的第一顆免費蛋。領不到回傳 nil，存不進去就還原並丟出錯誤。
     @MainActor
-    func claimEgg(color: EggColor, friendCount: Int, context: ModelContext) throws -> String? {
+    func claimFirstEgg(color: EggColor, context: ModelContext) throws -> String? {
+        try claim(context: context) { $0.claimFreeEgg(color: color) }
+    }
+
+    /// 朋友數或等級過門檻送的蛋。領不到回傳 nil，存不進去就還原並丟出錯誤。
+    @MainActor
+    func claimEgg(_ milestone: EggMilestone, at value: Int, color: EggColor, context: ModelContext) throws -> String? {
+        try claim(context: context) { $0.claimEgg(milestone, at: value, color: color) }
+    }
+
+    @MainActor
+    private func claim(context: ModelContext, _ change: (inout CharacterCollection) -> String?) throws -> String? {
         var updated = collection
-        let claimed = updated.canClaimFreeEgg
-            ? updated.claimFreeEgg(color: color)
-            : updated.claimFriendEgg(color: color, friendCount: friendCount)
-        guard let claimed else { return nil }
+        guard let claimed = change(&updated) else { return nil }
         collection = updated
         try context.saveOrRollback()
         return claimed

@@ -181,6 +181,16 @@
         }
       }
     },
+    "Claim" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "領取"
+          }
+        }
+      }
+    },
     "Create" : {
       "localizations" : {
         "zh-Hant" : {
@@ -291,12 +301,12 @@
         }
       }
     },
-    "Free · %lld/%lld friends" : {
+    "Free Eggs" : {
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "免費 · %1$lld/%2$lld 個朋友"
+            "value" : "免費的蛋"
           }
         }
       }

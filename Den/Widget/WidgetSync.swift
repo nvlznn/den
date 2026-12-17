@@ -32,7 +32,7 @@ extension WidgetSnapshot {
                      boundary: DayBoundary, now: Date = .now) -> WidgetSnapshot {
         let today = sessions.filter { boundary.isSameDay($0.startedAt, now) }
         let character = PetSprites.character(id: selectedCharacterID)
-        let level = Level(totalSeconds: Level.totalSeconds(in: sessions, isManual: \.isManual, duration: \.duration))
+        let level = Level(sessions: sessions)
         return WidgetSnapshot(
             day: boundary.startOfDay(now),
             todaySeconds: today.reduce(0) { $0 + $1.duration },

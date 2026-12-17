@@ -74,7 +74,7 @@ struct SaveFailureTests {
     @Test func charactersStayAsTheyWere() throws {
         let library = try library()
         let before = library.collection
-        #expect(throws: (any Error).self) { try library.claimEgg(color: .black, friendCount: 5, context: context) }
+        #expect(throws: (any Error).self) { try library.claimEgg(.friends, at: 5, color: .black, context: context) }
         #expect(library.collection == before)
         #expect(throws: (any Error).self) { try library.rename(characterID, to: "Pal", context: context) }
         #expect(library.collection == before)

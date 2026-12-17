@@ -18,7 +18,7 @@ struct LibraryRefreshTests {
         container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         library = CharacterLibrary(collection: CharacterCollection(shuffledIDs: PetSprites.characters.map(\.id)))
         container.mainContext.insert(library)
-        let claimed = try library.claimEgg(color: .white, friendCount: 0, context: container.mainContext)
+        let claimed = try library.claimFirstEgg(color: .white, context: container.mainContext)
         let first = try #require(claimed)
         firstID = first
         unownedID = try #require(library.collection.order.first { $0 != first && EggColor.white.characterIDs.contains($0) })
@@ -39,7 +39,7 @@ struct LibraryRefreshTests {
     }
 
     @Test func syncedChoiceWinsOnlyOnceItIsOwned() throws {
-        let friendEgg = try library.claimEgg(color: .black, friendCount: 5, context: context)
+        let friendEgg = try library.claimEgg(.friends, at: 5, color: .black, context: context)
         let second = try #require(friendEgg)
         #expect(try refresh(selected: firstID, synced: second) == second)
         #expect(try refresh(selected: firstID, synced: "not-here-yet") == firstID)
@@ -72,11 +72,18 @@ struct LibraryRefreshTests {
         #expect(try context.fetchCount(FetchDescriptor<FocusContribution>()) == 1)
     }
 
-    @Test func secondFreeEggNeedsFiveFriends() throws {
-        #expect(try library.claimEgg(color: .white, friendCount: 4, context: context) == nil)
+    @Test func secondFreeEggNeedsTwoFriends() throws {
+        #expect(try library.claimEgg(.friends, at: 1, color: .white, context: context) == nil)
         #expect(library.collection.ownedIDs == [firstID])
-        #expect(try library.claimEgg(color: .white, friendCount: 5, context: context) != nil)
+        #expect(try library.claimEgg(.friends, at: 2, color: .white, context: context) != nil)
         #expect(library.collection.ownedIDs.count == 2)
+    }
+
+    @Test func levelOneEarnsAnEgg() throws {
+        #expect(try library.claimEgg(.level, at: 0, color: .black, context: context) == nil)
+        let earned = try #require(try library.claimEgg(.level, at: 1, color: .black, context: context))
+        context.rollback()
+        #expect(library.collection.ownedIDs.contains(earned))
     }
 
     @Test func renamingIsSaved() throws {
