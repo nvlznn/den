@@ -79,7 +79,7 @@ struct CharacterSheet: View {
             dismiss()
         } label: {
             HStack(spacing: 14) {
-                CharacterThumbnail(character: character).frame(width: 52, height: 52)
+                PetBadge(pixels: character.idle).frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(collection.name(for: id)).foregroundStyle(Color.primary)
                     // 等級是玩家共用的，這裡只顯示這隻陪了多久。
@@ -115,16 +115,5 @@ struct CharacterSheet: View {
         } catch {
             self.error = .couldntSave
         }
-    }
-}
-
-struct CharacterThumbnail: View {
-    let character: PetCharacter
-    var body: some View {
-        PixelSprite(pixels: character.idle)
-            .fill(LCDPalette.pixelOn)
-            .padding(8)
-            .background(LCDPalette.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .accessibilityHidden(true)
     }
 }

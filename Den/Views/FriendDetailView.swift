@@ -21,7 +21,7 @@ struct FriendDetailView: View {
         List {
             Section {
                 VStack(spacing: 12) {
-                    CharacterThumbnail(character: PetSprites.character(id: person.characterID))
+                    PetBadge(pixels: PetSprites.character(id: person.characterID).idle)
                         .frame(width: 120, height: 120)
                     VStack(spacing: 2) {
                         Text(person.displayName)

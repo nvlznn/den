@@ -186,7 +186,7 @@ struct TodayWidgetView: View {
     }
 }
 
-/// LCD 底色上的角色，可以帶「Lv N」。
+/// LCD 底色上的角色，可以帶「Lv N」。跟 `PetBadge` 分開：字要疊在角色上，內距跟著有沒有等級變。
 private struct LCDTile: View {
     let character: PetCharacter
     let level: Int?

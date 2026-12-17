@@ -19,7 +19,7 @@ struct EggColorPicker: View {
                     selection = color
                 } label: {
                     VStack(spacing: 10) {
-                        CharacterThumbnail(character: PetSprites.character(id: color.spriteID))
+                        PetBadge(pixels: PetSprites.character(id: color.spriteID).idle)
                             .frame(width: thumbnailSize, height: thumbnailSize)
                             .opacity(color == .white ? whiteEggOpacity : restOpacity)
                             .background {

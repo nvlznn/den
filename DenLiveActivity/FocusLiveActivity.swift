@@ -10,7 +10,7 @@ struct FocusLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    PetIcon(characterID: context.state.displayCharacterID ?? context.attributes.characterID, color: LCDPalette.background)
+                    PetBadge(pixels: context.state.petPixels(attributes: context.attributes))
                         .frame(width: 36, height: 36)
                         .padding(.leading, 4)
                 }
@@ -26,13 +26,13 @@ struct FocusLiveActivity: Widget {
                         .foregroundStyle(.secondary)
                 }
             } compactLeading: {
-                PetIcon(characterID: context.state.displayCharacterID ?? context.attributes.characterID, color: LCDPalette.background)
+                PetBadge(pixels: context.state.petPixels(attributes: context.attributes))
                     .frame(width: 20, height: 20)
             } compactTrailing: {
                 TimerText(state: context.state, isStale: context.isStale)
                     .frame(maxWidth: 64, alignment: .trailing)
             } minimal: {
-                PetIcon(characterID: context.state.displayCharacterID ?? context.attributes.characterID, color: LCDPalette.background)
+                PetBadge(pixels: context.state.petPixels(attributes: context.attributes))
                     .frame(width: 20, height: 20)
             }
         }
@@ -62,10 +62,8 @@ private struct LockScreenView: View {
 
     private var content: some View {
         HStack(spacing: 14) {
-            PetIcon(characterID: state.displayCharacterID ?? attributes.characterID, color: LCDPalette.pixelOn)
-                .padding(8)
+            PetBadge(pixels: state.petPixels(attributes: attributes))
                 .frame(width: 52, height: 52)
-                .background(LCDPalette.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
             // 只留標籤名字，靠左、放大；沒有標籤時寫 Focus；暫停時改寫 Paused。
             Text(state.pausedAt != nil ? String(localized: "Paused") : (state.tagName ?? attributes.tagName ?? String(localized: "Focus")))
@@ -118,16 +116,10 @@ private struct TimerText: View {
     }
 }
 
-/// 陪讀中的角色像素圖。
-private struct PetIcon: View {
-    let characterID: String?
-    let color: Color
-
-    var body: some View {
-        PixelSprite(pixels: PetSprites.character(id: characterID).study1)
-            .fill(color)
-            .aspectRatio(1, contentMode: .fit)
-            .accessibilityHidden(true)
+private extension FocusActivityAttributes.ContentState {
+    /// 陪讀中的角色：開始後換了角色就用新的。
+    func petPixels(attributes: FocusActivityAttributes) -> [String] {
+        PetSprites.character(id: displayCharacterID ?? attributes.characterID).study1
     }
 }
 

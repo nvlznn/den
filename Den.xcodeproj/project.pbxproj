@@ -58,6 +58,7 @@
 				LiveActivity/FocusActivityAttributes.swift,
 				Pet/LCDPalette.swift,
 				Pet/NewCharacters.swift,
+				Pet/PetBadge.swift,
 				Pet/PetSprites.swift,
 				Pet/PixelSprite.swift,
 				Widget/WidgetSnapshot.swift,

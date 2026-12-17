@@ -49,7 +49,7 @@ struct EggWaitingView: View {
     }
 }
 
-/// 等待時蛋小一點、上面留空間跳；不等了就變成和 `CharacterThumbnail` 一樣的比例，落地時才接得上。
+/// 等待時蛋小一點、上面留空間跳；不等了就變成和 `PetBadge` 一樣的比例，落地時才接得上。
 private struct EggTile: View {
     let sprite: [String]
     /// 往上跳幾格像素。
@@ -58,11 +58,11 @@ private struct EggTile: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let size = proxy.size.width
-            let padding = isWaiting ? size * 0.24 : 8
+            let size = min(proxy.size.width, proxy.size.height)
+            let padding = isWaiting ? size * 0.24 : PetBadge.inset(side: size)
             let pixel = (size - padding * 2) / CGFloat(PetSprites.size)
             ZStack {
-                RoundedRectangle(cornerRadius: isWaiting ? 22 : 10, style: .continuous)
+                RoundedRectangle(cornerRadius: isWaiting ? 22 : PetBadge.cornerRadius(side: size), style: .continuous)
                     .fill(LCDPalette.background)
                 PixelSprite(pixels: sprite)
                     .fill(LCDPalette.pixelOn)

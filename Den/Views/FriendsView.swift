@@ -88,7 +88,7 @@ struct PersonLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            CharacterThumbnail(character: PetSprites.character(id: person.characterID))
+            PetBadge(pixels: PetSprites.character(id: person.characterID).idle)
                 .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(person.displayName)
