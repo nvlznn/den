@@ -124,13 +124,21 @@ struct SaveAlertTests {
 
     @Test func namingANewFriend() async throws {
         struct Full: Error {}
+        var isClosed = false
         let hatched = Celebration(characterID: "raymii", duration: 1800, levelBefore: 0, levelAfter: 1, characterName: "Raymii", didHatch: true)
-        try await TestApp().show(CelebrationView(celebration: hatched) { _ in throw Full() }) { window in
+        try await TestApp().show(CelebrationView(celebration: hatched) { name in
+            if name != nil { throw Full() }
+            isClosed = true
+        }) { window in
             let screen = ScreenDriver(window)
             try await screen.press("Name Your New Friend")
             try await screen.waitForAlert("Name Your New Friend")
             try await screen.press("Save")
             try await screen.waitForAlert(failed)
+            // 一直存不進去也要關得掉。
+            try await screen.press("OK")
+            try await screen.press("Done")
+            #expect(isClosed)
         }
     }
 

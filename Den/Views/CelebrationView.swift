@@ -14,6 +14,10 @@ struct CelebrationView: View {
     @State private var isNaming = false
     @State private var name = ""
     @State private var error: String?
+    /// 名字存不進去：改成可以直接關掉，之後再到 Characters 改名。
+    @State private var namingFailed = false
+
+    private var asksForName: Bool { celebration.didHatch && !namingFailed }
 
     private var character: PetCharacter {
         PetSprites.character(id: celebration.characterID)
@@ -61,14 +65,14 @@ struct CelebrationView: View {
             Spacer(minLength: 0)
 
             Button {
-                if celebration.didHatch {
+                if asksForName {
                     name = character.name
                     isNaming = true
                 } else {
                     finish(naming: nil)
                 }
             } label: {
-                Text(celebration.didHatch ? "Name Your New Friend" : "Done")
+                Text(asksForName ? "Name Your New Friend" : "Done")
                     .fontWeight(.bold)
                     .frame(maxWidth: .infinity)
             }
@@ -105,6 +109,7 @@ struct CelebrationView: View {
         do {
             try onDone(name)
         } catch {
+            namingFailed = true
             self.error = .couldntSave
         }
     }

@@ -298,6 +298,35 @@ struct RoomFlowTests {
         #expect(ben.rooms.rooms.map(\.id) == [id] && ben.memory.joinedRooms[id] != nil)
     }
 
+    /// 房主換好了才斷線：再按一次要能離開，不能永遠卡在「存不進去」。
+    @Test func transferInterruptedBeforeLeavingCanBeFinished() async throws {
+        let amy = try await signUp("amy"), ben = try await signUp("ben"), cat = try await signUp("cat")
+        let id = try await openRoom(amy, ben)
+        // ben 是接手的房主，不是建立者：轉讓之後就沒有權限再改設定。
+        #expect(await amy.rooms.transfer(try room(id, of: amy), to: "ben"))
+        await ben.rooms.reload(id)
+        #expect(await ben.rooms.invite(["cat"], to: try room(id, of: ben)))
+        await cat.rooms.load()
+        try await cat.rooms.accept(try #require(cat.rooms.invites.first))
+        await ben.rooms.reload(id)
+
+        let before = try room(id, of: ben)
+        cloud.holdOne(after: 1)
+        let transferring = Task { await ben.rooms.transfer(before, to: "cat") }
+        try await cloud.waitUntilHeld(1)
+        cloud.isOffline = true
+        cloud.releaseOne()
+        #expect(await !transferring.value)
+        #expect(try !room(id, of: ben).isOwner("ben"))
+
+        cloud.isOffline = false
+        #expect(await ben.rooms.transfer(before, to: "cat"))
+        #expect(ben.rooms.rooms.isEmpty)
+        await cat.rooms.reload(id)
+        #expect(try room(id, of: cat).isOwner("cat"))
+        #expect(try room(id, of: cat).members.map(\.id) == ["cat"])
+    }
+
     // MARK: 載入中
 
     @Test func firstLoadIsNotMistakenForNoRooms() async throws {

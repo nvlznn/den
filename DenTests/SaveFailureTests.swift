@@ -107,4 +107,36 @@ struct SaveFailureTests {
         #expect(throws: (any Error).self) { try controller.finishCelebration(naming: "Pal", context: context) }
         #expect(controller.celebration != nil && controller.pendingReview == nil)
     }
+
+    /// 付了錢但存不進去：不能跟 Apple 說已經交付，不然這顆蛋就不見了。
+    @Test func paidEggIsNotFinishedUntilItIsSaved() async throws {
+        let intent = EggPurchase(color: .black, characterID: try #require(EggColor.black.characterIDs.first))
+        let token = intent.id
+        let container = try FullDisk.container {
+            $0.insert(CharacterLibrary(collection: CharacterCollection(shuffledIDs: PetSprites.characters.map(\.id))))
+            $0.insert(intent)
+        }
+        let context = container.mainContext
+        let gateway = FakePaymentGateway()
+        gateway.buy(token: token)
+        let store = EggStore(gateway: gateway)
+        await store.load(context: context)
+        #expect(gateway.finishedCount == 0)
+        #expect(store.message != nil)
+        let saved = try #require(try context.fetch(FetchDescriptor<EggPurchase>()).first)
+        #expect(!saved.isDelivered && saved.transactionID.isEmpty)
+        #expect(CharacterLibrary.current(in: context)?.collection.purchasedIDs.isEmpty == true)
+    }
+
+    /// 打開 app 補資料時存不進去：丟出錯誤，角色資料維持原樣。
+    @Test func openingDenKeepsCharactersAsTheyWere() throws {
+        let before = try library().collection
+        #expect(throws: (any Error).self) {
+            try LibraryRefresh.run(selectedCharacterID: characterID, syncedSelection: nil, legacyEggs: [],
+                                   purchases: [], sessions: try sessions(), context: context)
+        }
+        #expect(try library().collection == before)
+        #expect(try context.fetchCount(FetchDescriptor<FocusContribution>()) == 0)
+        #expect(!context.hasChanges)
+    }
 }

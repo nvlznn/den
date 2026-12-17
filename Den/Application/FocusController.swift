@@ -209,7 +209,7 @@ final class FocusController {
     }
 
     /// 關掉慶祝畫面。剛孵化的話順便存使用者取的名字（nil 就是沒取，維持原名）。
-    /// 名字存不進去就丟出錯誤，畫面留著，可以再試一次。
+    /// 名字存不進去就丟出錯誤，畫面留著；不取名一定關得掉。
     func finishCelebration(naming name: String?, context: ModelContext) throws {
         guard let celebration else { return }
         if celebration.didHatch {
