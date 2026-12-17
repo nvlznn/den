@@ -120,6 +120,19 @@ struct PushNoticeTests {
         #expect(!matches(subscription(["ben", "cat"]), joined))
     }
 
+    /// iCloud 會拒絕同一個欄位出現兩次的訂閱條件（真的 iCloud 試出來的）：封鎖兩個人以後，整組通知都存不進去。
+    @Test func eachFieldAppearsOnceInASubscription() {
+        for notice in SocialNotice.allCases {
+            let predicate = notice.subscription(for: PushTarget(profileID: "amy", muted: ["ben", "cat", "dan"])).predicate
+            let parts = (predicate as? NSCompoundPredicate)?.subpredicates.compactMap { $0 as? NSPredicate } ?? [predicate]
+            let fields = parts.map { part in
+                let comparison = ((part as? NSCompoundPredicate)?.subpredicates.first as? NSComparisonPredicate) ?? (part as? NSComparisonPredicate)
+                return comparison?.leftExpression.keyPath ?? "?"
+            }
+            #expect(Set(fields).count == fields.count, "\(notice): \(predicate)")
+        }
+    }
+
     @Test func everyNoticeTextIsTranslated() throws {
         let catalog = try #require(Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "zh-Hant"))
         let strings = try #require(NSDictionary(contentsOf: catalog) as? [String: String])

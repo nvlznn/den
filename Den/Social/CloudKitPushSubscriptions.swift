@@ -81,9 +81,11 @@ extension SocialNotice {
 
     func predicate(for target: PushTarget) -> NSPredicate {
         let toMe = NSPredicate(format: "%K == %@", SocialRecord.Push.notifyTo, target.profileID)
-        // 用一串 `!=`：iCloud 的訂閱條件明確支援這種寫法，`NOT IN` 沒有保證。
-        let notMuted = senderField.map { field in target.muted.sorted().map { NSPredicate(format: "%K != %@", field, $0) } } ?? []
-        let all = [toMe] + kindFilter + notMuted
+        // iCloud 不接受同一個欄位出現兩次（封鎖兩個人就整組訂閱存不進去），所以用一個 `NOT IN`。
+        let notMuted = senderField.flatMap { field in
+            target.muted.isEmpty ? nil : NSPredicate(format: "NOT (%K IN %@)", field, target.muted.sorted())
+        }
+        let all = [toMe] + kindFilter + (notMuted.map { [$0] } ?? [])
         return all.count == 1 ? toMe : NSCompoundPredicate(andPredicateWithSubpredicates: all)
     }
 
