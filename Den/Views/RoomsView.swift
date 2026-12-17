@@ -51,6 +51,8 @@ struct RoomsView: View {
 
     private func load() async {
         if social.me == nil { await social.load() }
+        // 知道自己是誰的那一刻，`.task` 會重新開始，房間由那一次去抓。
+        guard !Task.isCancelled else { return }
         await roomStore.load()
     }
 
@@ -208,7 +210,7 @@ private struct RoomFields: View {
     }
 }
 
-private struct CreateRoomSheet: View {
+struct CreateRoomSheet: View {
     @Environment(RoomStore.self) private var roomStore
     @Environment(\.dismiss) private var dismiss
     let onCreated: (String) -> Void
@@ -253,7 +255,7 @@ private struct CreateRoomSheet: View {
 }
 
 /// 掃到 QR code 或點連結：顯示房名和人數，按 Join 加入。
-private struct JoinRoomSheet: View {
+struct JoinRoomSheet: View {
     @Environment(RoomStore.self) private var roomStore
     @Environment(\.dismiss) private var dismiss
     let link: RoomLink

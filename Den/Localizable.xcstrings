@@ -1358,16 +1358,6 @@
         }
       }
     },
-    "Community total is unavailable. Your focus time is saved and will sync later." : {
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目前無法取得社群總時數。你的專注時間已儲存，稍後會同步。"
-          }
-        }
-      }
-    },
     "Couldn’t Save" : {
       "localizations" : {
         "zh-Hant" : {
@@ -2174,16 +2164,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定"
-          }
-        }
-      }
-    },
-    "Sign in to iCloud to include your focus time. Saved time will be contributed when you reconnect." : {
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入iCloud即可計入你的專注時間。重新連線後，已儲存的時間會一併貢獻。"
           }
         }
       }

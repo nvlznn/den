@@ -110,7 +110,7 @@ final class RoomStore {
 
     private func loadAll(myID: String) async {
         firstLoad.begin()
-        // 查詢用來發現別台裝置加入的房間；查不到沒關係，記住的房間照樣讀。
+        // 查詢用來發現別台裝置加入的房間。查詢失敗時，記住的房間照樣讀；一個都沒有的話不能說「沒有房間」。
         let found = try? await database.roomIDs(joinedBy: myID)
         var isComplete = found != nil
         for roomID in Set(memory.joinedRooms.keys).union(found ?? []) {

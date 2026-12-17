@@ -113,6 +113,14 @@ struct FriendFlowTests {
         #expect(ended.status.pose == .away && ended.stats == after)
     }
 
+    @Test func aNewProfileIsNotUploadedTwice() async throws {
+        let amy = FakePerson("amy", on: cloud)
+        try await amy.social.createProfile(handle: "amy", displayName: "Amy", stats: .empty, characterID: "mochi")
+        let writes = cloud.writes
+        await amy.social.publish(nil, stats: .empty, characterID: "mochi")
+        #expect(cloud.writes == writes)
+    }
+
     @Test func failedPublishIsRetried() async throws {
         let amy = try await FakePerson.signedUp("amy", on: cloud)
         cloud.isOffline = true
@@ -289,6 +297,23 @@ struct FriendFlowTests {
         #expect(await accepting.value)
         await refreshing.value
         #expect(ben.social.friends.map(\.id) == ["amy"] && ben.social.requests.isEmpty)
+    }
+
+    @Test func peopleWaitingForARefreshShareTheNextOne() async throws {
+        let amy = try await FakePerson.signedUp("amy", on: cloud)
+        var before = cloud.requests
+        await amy.social.refresh()
+        let onePass = cloud.requests - before
+        before = cloud.requests
+        cloud.holdOne(after: 0)
+        let first = Task { await amy.social.refresh() }
+        try await cloud.waitUntilHeld(1)
+        let others = (0..<3).map { _ in Task { await amy.social.refresh() } }
+        await Task.yield()
+        cloud.releaseOne()
+        await first.value
+        for other in others { await other.value }
+        #expect(cloud.requests - before == onePass * 2)
     }
 
     @Test func requestSentDuringARefreshIsNotForgotten() async throws {

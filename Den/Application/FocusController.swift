@@ -25,17 +25,21 @@ final class FocusController {
         case hatch = "reviewRequested"
         /// 孵化以外的第一次升級（例如 Lv 1 → Lv 2）之後。
         case levelUp = "reviewRequestedAfterLevelUp"
-
-        func wasAsked(defaults: UserDefaults) -> Bool { defaults.bool(forKey: rawValue) }
-        func markAsked(defaults: UserDefaults = .standard) { defaults.set(true, forKey: rawValue) }
     }
 
     /// 等著問評分的時機；RootView 等畫面收完才真的問。
     var pendingReview: ReviewMoment?
 
     func askForReview(after moment: ReviewMoment) {
-        guard !moment.wasAsked(defaults: defaults) else { return }
+        guard !defaults.bool(forKey: moment.rawValue) else { return }
         pendingReview = moment
+    }
+
+    /// 問過了，同一個時機不再問。
+    func reviewRequested() {
+        guard let pendingReview else { return }
+        defaults.set(true, forKey: pendingReview.rawValue)
+        self.pendingReview = nil
     }
 
     // Haptic 觸發器

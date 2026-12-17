@@ -11,19 +11,12 @@ struct SocialScreensTests {
 
     /// 把畫面放進真的視窗，先擋住網路看載入中的樣子，再放行看載入完的樣子。
     private func check(_ screen: some View, for person: FakePerson) async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: screen
-            .environment(person.social)
-            .environment(person.rooms)
-            .environment(NetworkMonitor()))
-        window.isHidden = false
-        defer { window.isHidden = true }
-
-        cloud.isHeld = true
-        try await wait(for: true, in: window)
-        cloud.isHeld = false
-        try await wait(for: false, in: window)
+        try await TestApp(me: person).show(screen) { window in
+            cloud.isHeld = true
+            try await wait(for: true, in: window)
+            cloud.isHeld = false
+            try await wait(for: false, in: window)
+        }
     }
 
     private func wait(for visible: Bool, in window: UIWindow) async throws {
@@ -59,16 +52,11 @@ struct SocialScreensTests {
     /// 在房間分頁建立檔案：建好之後房間要自己載入，不能一直轉。
     @Test func roomsLoadAfterCreatingAProfileThere() async throws {
         let amy = FakePerson("amy", on: cloud)
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: RoomsView()
-            .environment(amy.social).environment(amy.rooms).environment(NetworkMonitor())
-            .modelContainer(for: [FocusSession.self, CharacterLibrary.self], inMemory: true))
-        window.isHidden = false
-        defer { window.isHidden = true }
-        for _ in 0..<100 where amy.social.phase != .needsProfile { try await Task.sleep(for: .milliseconds(50)) }
-        try await amy.social.createProfile(handle: "amy", displayName: "Amy", stats: .empty, characterID: "mochi")
-        for _ in 0..<100 where amy.rooms.firstLoad != .loaded { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(amy.rooms.firstLoad == .loaded)
+        try await TestApp(me: amy).show(RoomsView()) { _ in
+            for _ in 0..<100 where amy.social.phase != .needsProfile { try await Task.sleep(for: .milliseconds(50)) }
+            try await amy.social.createProfile(handle: "amy", displayName: "Amy", stats: .empty, characterID: "mochi")
+            for _ in 0..<100 where amy.rooms.firstLoad != .loaded { try await Task.sleep(for: .milliseconds(50)) }
+            #expect(amy.rooms.firstLoad == .loaded)
+        }
     }
 }

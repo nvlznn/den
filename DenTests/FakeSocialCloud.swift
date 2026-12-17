@@ -36,7 +36,8 @@ final class FakeSocialCloud {
     }
 
     private(set) var records: [String: Stored] = [:]
-    /// 寫進去幾次。
+    /// 收到幾個請求、寫進去幾次。
+    private(set) var requests = 0
     private(set) var writes = 0
     var isOffline = false
     /// 查詢全部落空，像剛寫完還沒建好索引的時候。
@@ -56,6 +57,7 @@ final class FakeSocialCloud {
     func releaseOne() { isSingleHeld = false }
 
     func arrive() async throws {
+        requests += 1
         if let passes = passesBeforeHold {
             passesBeforeHold = passes == 0 ? nil : passes - 1
             if passes == 0 {

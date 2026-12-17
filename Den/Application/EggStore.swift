@@ -21,7 +21,7 @@ final class EggStore {
 
     var product: StoreProduct? { products.first { $0.id == Self.productID } }
 
-    init(gateway: PaymentGateway = StoreKitGateway()) {
+    init(gateway: PaymentGateway) {
         self.gateway = gateway
         let updates = gateway.updates()
         listener = Task { [weak self] in

@@ -14,8 +14,8 @@ struct DenApp: App {
     }()
 
     @State private var controller = FocusController(timer: FocusTimer(), presence: SystemTimerPresence(), otherDevices: OtherDeviceTimers())
-    @State private var eggStore = EggStore()
-    @State private var community = CommunityFocusStore()
+    @State private var eggStore = EggStore(gateway: StoreKitGateway())
+    @State private var community = CommunityFocusStore(database: CloudKitCommunityDatabase(containerID: cloudContainerID))
     @State private var social: SocialStore
     @State private var rooms: RoomStore
     @State private var network = NetworkMonitor()

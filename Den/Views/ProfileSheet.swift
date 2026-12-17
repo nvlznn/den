@@ -70,7 +70,7 @@ struct ProfileSheet: View {
     }
 }
 
-private struct EditHandleView: View {
+struct EditHandleView: View {
     @Environment(SocialStore.self) private var social
     @Environment(\.dismiss) private var dismiss
     let current: String
@@ -106,7 +106,7 @@ private struct EditHandleView: View {
     }
 }
 
-private struct EditNameView: View {
+struct EditNameView: View {
     @Environment(SocialStore.self) private var social
     @Environment(\.dismiss) private var dismiss
     let current: String
@@ -142,7 +142,7 @@ private struct EditNameView: View {
 }
 
 /// 封鎖的人，往左滑解除。
-private struct BlockedList: View {
+struct BlockedList: View {
     @Environment(SocialStore.self) private var social
 
     var body: some View {

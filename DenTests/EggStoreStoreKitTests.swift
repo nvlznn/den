@@ -32,7 +32,7 @@ struct EggStoreStoreKitTests {
         context.insert(library)
         try context.save()
 
-        let store = EggStore()
+        let store = EggStore(gateway: StoreKitGateway())
         await store.load(context: context)
         #expect(store.products.count == 1)
         #expect(store.product?.id == EggStore.productID)
@@ -47,12 +47,17 @@ struct EggStoreStoreKitTests {
         let id = try #require(bought)
         #expect(library.collection.purchasedIDs == [id])
         #expect(session.allTransactions().count == 1)
-        // 交付後 App 要把交易 finish 掉，不能留在未完成清單。
-        var unfinished = 0
+        // 交付後 App 要把交易 finish 掉，不能留在未完成清單。StoreKit 晚一點才更新清單，最多等 5 秒。
+        for _ in 0..<50 where await unfinishedCount() > 0 { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(await unfinishedCount() == 0)
+    }
+
+    private func unfinishedCount() async -> Int {
+        var count = 0
         for await result in Transaction.unfinished {
-            if case .verified(let transaction) = result, transaction.productID == EggStore.productID { unfinished += 1 }
+            if case .verified(let transaction) = result, transaction.productID == EggStore.productID { count += 1 }
         }
-        #expect(unfinished == 0)
+        return count
     }
 }
 

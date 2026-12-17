@@ -53,6 +53,7 @@ struct AddFriendSheet: View {
             .onChange(of: query) { _, _ in
                 result = nil
                 problem = nil
+                isSearching = false
             }
         }
     }
@@ -62,10 +63,10 @@ struct AddFriendSheet: View {
         guard !HandleRules.normalize(handle).isEmpty else { return }
         isSearching = true
         Task {
-            defer { isSearching = false }
+            // 等待的時候又改了字，這個結果就不是現在要找的。
+            defer { if query == handle { isSearching = false } }
             do {
                 let found = try await social.search(handle: handle)
-                // 等待的時候又改了字，這個結果就不是現在要找的。
                 guard query == handle else { return }
                 result = found
                 if found == nil { problem = "No user found" }

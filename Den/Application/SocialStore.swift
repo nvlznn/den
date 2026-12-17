@@ -51,6 +51,8 @@ final class SocialStore {
     @ObservationIgnored private let memory: any SocialMemory
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var refreshing: Task<Void, Never>?
+    /// 排在 `refreshing` 後面、還沒開始的那一次。
+    @ObservationIgnored private var nextRefresh: Task<Void, Never>?
     @ObservationIgnored private var lastPublished: ProfileChanges?
     #if DEBUG
     @ObservationIgnored private var isPreview = false
@@ -102,16 +104,19 @@ final class SocialStore {
         }
     }
 
-    /// 重抓朋友和邀請。正在重抓就排在後面再抓一次，才看得到剛剛的改變。
+    /// 重抓朋友和邀請。正在重抓就排在後面再抓一次，才看得到剛剛的改變；已經有人排了就一起等。
     func refresh() async {
         #if DEBUG
         if isPreview { return }
         #endif
-        while let refreshing { await refreshing.value }
+        if let nextRefresh { return await nextRefresh.value }
+        let running = refreshing
         let task = Task {
+            await running?.value
+            nextRefresh = nil
             await loadPeople()
-            refreshing = nil
         }
+        nextRefresh = task
         refreshing = task
         await task.value
     }
@@ -153,7 +158,7 @@ final class SocialStore {
         let handle = HandleRules.normalize(rawHandle)
         if let problem = HandleRules.problem(handle: handle) { return .invalid(problem) }
         do {
-            guard let owner = try await database.profileID(handle: handle) else { return .available }
+            guard let owner = try await database.profileID(handle: handle), owner != me?.id else { return .available }
             return owner == (try await database.currentProfileID()) ? .available : .taken
         } catch {
             return .available // 查不到就先讓他按，真正建立時還會再擋一次。
@@ -169,6 +174,7 @@ final class SocialStore {
             try await claim(handle, profileID: id)
             try await database.saveProfile(id: id, changes: ProfileChanges(handle: handle, displayName: name, characterID: characterID, stats: stats))
             me = FriendProfile(id: id, handle: handle, displayName: name, characterID: characterID, stats: stats)
+            lastPublished = ProfileChanges(characterID: characterID, stats: stats, status: FocusStatus())
             memory.hasProfile = true
             phase = .ready
         } catch let error as SaveError {

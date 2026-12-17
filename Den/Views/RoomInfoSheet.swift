@@ -130,7 +130,7 @@ struct RoomInfoSheet: View {
     }
 }
 
-private struct RoomQRView: View {
+struct RoomQRView: View {
     let room: RoomStore.Room
 
     var body: some View {
@@ -157,7 +157,7 @@ private struct RoomQRView: View {
 }
 
 /// 從朋友裡挑人邀請（還沒在房間裡的），人數不能超過上限。
-private struct InviteFriendsView: View {
+struct InviteFriendsView: View {
     @Environment(SocialStore.self) private var social
     @Environment(RoomStore.self) private var roomStore
     @Environment(\.dismiss) private var dismiss
@@ -219,7 +219,7 @@ private struct InviteFriendsView: View {
     }
 }
 
-private struct EditRoomView: View {
+struct EditRoomView: View {
     @Environment(RoomStore.self) private var roomStore
     @Environment(\.dismiss) private var dismiss
     let room: RoomStore.Room
@@ -267,7 +267,7 @@ private struct EditRoomView: View {
 }
 
 /// 房主離開前選新房主。
-private struct NewOwnerSheet: View {
+struct NewOwnerSheet: View {
     @Environment(SocialStore.self) private var social
     @Environment(RoomStore.self) private var roomStore
     @Environment(\.dismiss) private var dismiss

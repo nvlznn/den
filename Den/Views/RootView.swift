@@ -134,7 +134,7 @@ struct RootView: View {
                 characterID: SocialSnapshot.characterID(libraries: libraries, selected: characterID)
             )
         }
-        .requestsReview($controller.pendingReview)
+        .requestsReview(for: controller)
         .alert("Unable to Save", isPresented: Binding(get: { libraryError != nil }, set: { if !$0 { libraryError = nil } })) {
             Button("OK") { libraryError = nil }
         } message: { Text(libraryError ?? "") }

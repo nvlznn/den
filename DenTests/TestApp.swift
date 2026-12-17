@@ -1,0 +1,80 @@
+import SwiftData
+import SwiftUI
+import Testing
+import UIKit
+@testable import Den
+
+/// 用假的 iCloud、付款和通知組出來的整個 app，給要真的打開畫面的測試用。
+/// 設定寫在暫時的地方：Mac 上測試跟平常用的 Den 共用同一份資料，不能動到它。
+@MainActor
+final class TestApp {
+    let cloud: FakeSocialCloud
+    let me: FakePerson
+    let container: ModelContainer
+    let controller: FocusController
+    private let defaults: UserDefaults
+    private let eggStore = EggStore(gateway: FakePaymentGateway())
+    private let community: CommunityFocusStore
+    private let cloudSync = CloudSyncMonitor(usesCloud: false, containerID: "")
+    private let network = NetworkMonitor()
+
+    init(me: FakePerson? = nil) throws {
+        self.me = me ?? FakePerson("myself", on: FakeSocialCloud())
+        cloud = self.me.database.cloud
+        defaults = try #require(UserDefaults(suiteName: "TestApp-\(UUID().uuidString)"))
+        controller = FocusController(timer: FocusTimer(defaults: defaults), presence: FakeTimerPresence(),
+                                     otherDevices: FakeOtherDevices(), defaults: defaults)
+        community = CommunityFocusStore(database: FakeCommunityDatabase(), defaults: defaults)
+        container = try ModelContainer(
+            for: Schema([FocusSession.self, FocusTag.self, CharacterLibrary.self, FocusContribution.self, EggPurchase.self]),
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+    }
+
+    /// 已經有角色、紀錄、朋友和房間的人。
+    func fill() async throws {
+        ScreenshotDemo.seed(container.mainContext)
+        try await me.social.createProfile(handle: "myself", displayName: "Me", stats: .empty, characterID: "mochi")
+        let amy = try await FakePerson.signedUp("amy", on: cloud)
+        for (a, b) in [(me, amy), (amy, me)] { #expect(await a.social.sendRequest(to: b.id)) }
+        let room = try await me.rooms.createRoom(name: "Library", description: "Quiet")
+        try await amy.rooms.join(room.link)
+        await me.reload()
+    }
+
+    func wrap(_ view: some View) -> some View {
+        view
+            .environment(controller)
+            .environment(cloudSync)
+            .environment(eggStore)
+            .environment(community)
+            .environment(me.social)
+            .environment(me.rooms)
+            .environment(network)
+            .modelContainer(container)
+            .defaultAppStorage(defaults)
+    }
+
+    /// 在真的視窗裡打開，做完 `body` 收掉。
+    func show(_ view: some View, _ body: (UIWindow) async throws -> Void) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: wrap(view))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await body(window)
+    }
+}
+
+extension UIWindow {
+    /// 畫面上有幾種顏色（縮小後算）。只有一種就是什麼都沒畫出來。
+    var colorCount: Int {
+        let size = CGSize(width: 60, height: 120)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+        }
+        guard let data = image.cgImage?.dataProvider?.data as Data? else { return 0 }
+        return Set(stride(from: 0, to: data.count - 3, by: 4).map { data[$0..<$0 + 4] }).count
+    }
+}

@@ -78,25 +78,15 @@ struct AddEggSheetPresentationTests {
             Issue.record("depth must be at least 1")
             return
         }
-        let schema = Schema([FocusSession.self, FocusTag.self, CharacterLibrary.self, FocusContribution.self, EggPurchase.self])
-        let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        let app = try TestApp()
         var collection = CharacterCollection(shuffledIDs: PetSprites.characters.map(\.id))
         let free = collection.claimFreeEgg(color: .white)
         #expect(free != nil)
         let library = CharacterLibrary(collection: collection)
-        container.mainContext.insert(library)
-        try container.mainContext.save()
+        app.container.mainContext.insert(library)
+        try app.container.mainContext.save()
 
-        let person = FakePerson("me", on: FakeSocialCloud())
-        let root = content(library)
-            .environment(EggStore())
-            .environment(person.social)
-            .environment(person.rooms)
-            .environment(CommunityFocusStore())
-            .environment(NetworkMonitor())
-            .modelContainer(container)
-
-        let host = UIHostingController(rootView: root)
+        let host = UIHostingController(rootView: app.wrap(content(library)))
         let window = try window()
         let previous = window.rootViewController
         window.rootViewController = host

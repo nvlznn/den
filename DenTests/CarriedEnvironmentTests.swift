@@ -67,7 +67,7 @@ struct CarriedEnvironmentTests {
             .environment(FocusController(timer: FocusTimer(), presence: FakeTimerPresence(), otherDevices: FakeOtherDevices()))
             .environment(CloudSyncMonitor(usesCloud: false, containerID: ""))
             .environment(EggStore(gateway: FakePaymentGateway()))
-            .environment(CommunityFocusStore())
+            .environment(CommunityFocusStore(database: FakeCommunityDatabase()))
             .environment(person.social)
             .environment(person.rooms)
             .environment(NetworkMonitor())

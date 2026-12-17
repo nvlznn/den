@@ -202,12 +202,14 @@ struct FocusControllerTests {
     }
 
     @Test func reviewIsAskedOnlyOncePerMoment() {
-        FocusController.ReviewMoment.welcome.markAsked(defaults: defaults)
-        controller.askForReview(after: .welcome)
-        #expect(controller.pendingReview == nil)
-        defaults.removeObject(forKey: FocusController.ReviewMoment.welcome.rawValue)
         controller.askForReview(after: .welcome)
         #expect(controller.pendingReview == .welcome)
+        controller.reviewRequested()
+        #expect(controller.pendingReview == nil)
+        controller.askForReview(after: .welcome)
+        #expect(controller.pendingReview == nil)
+        controller.askForReview(after: .hatch)
+        #expect(controller.pendingReview == .hatch)
     }
 
     @Test func changingTagWhileFocusingKeepsTheLastTag() throws {

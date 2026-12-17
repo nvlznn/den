@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 交付前的全部檢查：環境物件、分層、iPhone 測試。本機與 CI 跑的是同一套。
+# 交付前的全部檢查：環境物件、分層、每個畫面都有測試、iPhone 測試、覆蓋率。本機與 CI 跑的是同一套。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -64,6 +64,15 @@ check_layers() {
   fi
 }
 
+# 每個畫面都要在 ScreensOpenTests 裡真的打開過。QRScannerSheet 會跳出相機權限視窗，沒辦法自動測。
+check_screens_are_opened() {
+  local screen missing=
+  for screen in $(grep -rhoE '^struct [A-Za-z0-9]+(View|Sheet|Page|Menu): View' Den/Views --include='*.swift' | sed -E 's/struct (.*): View/\1/'); do
+    [ "$screen" = QRScannerSheet ] || grep -qw "$screen" DenTests/ScreensOpenTests.swift || missing="$missing $screen"
+  done
+  [ -z "$missing" ] || fail "Open these screens in DenTests/ScreensOpenTests.swift:$missing"
+}
+
 # 最新版 iOS 上的 iPhone。真 StoreKit 的測試只在 iOS 27 以上跑（iOS 26.3–26.5 的 SKTestSession 壞了，FB22237318）。
 newest_iphone() {
   xcrun simctl list devices available -j \
@@ -83,6 +92,7 @@ run_tests() {
   rm -rf build/TestResults.xcresult
   xcodebuild test -project Den.xcodeproj -scheme Den \
     -destination "id=$simulator" \
+    -enableCodeCoverage YES \
     -resultBundlePath build/TestResults.xcresult \
     CODE_SIGNING_ALLOWED=NO 2>&1 \
     | tee build/xcodebuild.log \
@@ -96,8 +106,25 @@ run_tests() {
   fi
 }
 
+# 各層的測試覆蓋率（%）只能往上：低於 scripts/coverage.txt 就失敗；高出很多時要把數字調高，之後才不會掉回來。
+# 只列不靠 iCloud、StoreKit、通知這些真服務就測得到的資料夾。
+check_coverage() {
+  local folder floor percent problems=
+  xcrun xccov view --report --json build/TestResults.xcresult > build/coverage.json
+  while read -r folder floor; do
+    percent=$(jq -r --arg folder "/Den/$folder/" '[.targets[] | select(.name == "Den.app") | .files[] | select(.path | contains($folder))]
+      | (map(.coveredLines) | add) * 100 / (map(.executableLines) | add) | floor' build/coverage.json)
+    echo "Coverage $folder: $percent% (at least $floor%)"
+    if [ "$percent" -lt "$floor" ]; then problems="$problems $folder dropped to $percent% (add tests);"; fi
+    if [ "$percent" -gt $((floor + 3)) ]; then problems="$problems raise $folder to $percent in scripts/coverage.txt;"; fi
+  done < scripts/coverage.txt
+  [ -z "$problems" ] || fail "Coverage:$problems"
+}
+
 check_presentations
 check_environment_objects
 check_layers
+check_screens_are_opened
 run_tests
+check_coverage
 echo "All checks passed"

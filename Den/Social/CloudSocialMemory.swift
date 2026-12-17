@@ -62,7 +62,7 @@ final class CloudSocialMemory: SocialMemory {
 
     private func save(_ ids: Set<String>, _ key: String) {
         guard ids != self.ids(key) else { return }
-        save(ids.sorted() as Any, key)
+        save(ids.sorted(), key)
     }
 
     private func save(_ value: Any, _ key: String) {
