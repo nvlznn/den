@@ -22,6 +22,8 @@ struct DenApp: App {
     @State private var notifications = NotificationSettings(
         subscriptions: CloudKitPushSubscriptions(containerID: cloudContainerID), permission: SystemNotificationPermission())
     @State private var cloudSync: CloudSyncMonitor
+    @State private var update = UpdateRequirement(
+        current: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap(AppVersion.init), source: WebMinimumVersion(session: .shared))
 
     private let modelContainer: ModelContainer
 
@@ -69,6 +71,7 @@ struct DenApp: App {
                     .environment(rooms)
                     .environment(network)
                     .environment(notifications)
+                    .updateGate(update)
             }
         }
         .modelContainer(modelContainer)

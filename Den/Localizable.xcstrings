@@ -675,6 +675,16 @@
         }
       }
     },
+    "Please Update" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新"
+          }
+        }
+      }
+    },
     "Poopy" : {
       "localizations" : {
         "zh-Hant" : {
@@ -1031,6 +1041,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最多 80 個字"
+          }
+        }
+      }
+    },
+    "Update" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
           }
         }
       }

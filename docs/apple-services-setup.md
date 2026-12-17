@@ -177,3 +177,7 @@ World Read 也包含登入者；只有 Creator 可修改自己建立的紀錄。
 2. Security Roles：`NameSecret` **不要**開 World 讀取（只放在私人資料庫）。
 3. `Profile` 新增欄位 `profileID`（STRING），Indexes 加 **QUERYABLE**。沒加的話朋友、房間成員的檔案都讀不到。其他查詢用的 index（`FriendEdge.from`/`to`、`RoomConfig.roomID`、`RoomMember.roomID`/`profileID`、`RoomInvite.to`）在第 3–5 節已經加過。
 4. 送審前 **Deploy Schema Changes** 到 Production，確認 `NameSecret`、`Profile.profileID` 和它的 index 都在。
+
+## 7. 強制更新
+
+舊版跟新版不相容時（例如 iCloud 紀錄改格式），把 `website/min-version.json` 的 `minimum` 改成新版本號，合併進 `main` 讓網站重新部署。比這個版本舊的 app 打開或切回來時，整個 app 會換成「請更新」（開著的視窗也一起收掉），只能按按鈕去 App Store。連不上網站時照上次查到的結果。只有 17.0 以後的版本會看這個檔案。
