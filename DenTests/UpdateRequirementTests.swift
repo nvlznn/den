@@ -30,6 +30,10 @@ final class HeldMinimumVersion: MinimumVersionSource {
     func answer(_ index: Int, _ text: String) throws {
         waiting[index].resume(returning: try #require(AppVersion(text)))
     }
+
+    func fail(_ index: Int) {
+        waiting[index].resume(throwing: URLError(.notConnectedToInternet))
+    }
 }
 
 struct AppVersionTests {
@@ -131,6 +135,21 @@ struct UpdateRequirementTests {
         try source.answer(0, "18.0")
         await first.value
         #expect(!update.isOutdated)
+    }
+
+    /// 後發的那次沒網路、先發的那次慢慢回來說要更新：還是要擋。
+    @Test func aNewerFailureKeepsAnOlderAnswer() async throws {
+        let source = HeldMinimumVersion()
+        let update = try requirement("17.0", source)
+        let first = Task { await update.check() }
+        let second = Task { await update.check() }
+        for _ in 0..<1000 where source.waiting.count < 2 { await Task.yield() }
+        try #require(source.waiting.count == 2)
+        source.fail(1)
+        await second.value
+        try source.answer(0, "18.0")
+        await first.value
+        #expect(update.isOutdated)
     }
 
     @Test func unknownOwnVersionNeverBlocks() async throws {

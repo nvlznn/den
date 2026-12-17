@@ -12,8 +12,10 @@ final class UpdateRequirement {
     private let current: AppVersion?
     private let source: any MinimumVersionSource
     private let defaults: UserDefaults
-    /// 啟動時兩個地方會同時查：只採用最後發出的那次，慢回來的舊答案不能蓋掉新的。
-    private var latest = 0
+    /// 啟動時兩個地方會同時查：比已採用的答案更早發出的就不用，慢回來的舊答案才不會蓋掉新的。
+    /// 失敗不算答案：新的那次沒網路，舊的那次回來的答案照用。
+    private var asked = 0
+    private var applied = 0
 
     /// `current` 讀不到就不擋。
     init(current: AppVersion?, source: any MinimumVersionSource, defaults: UserDefaults = .standard) {
@@ -24,10 +26,11 @@ final class UpdateRequirement {
     }
 
     func check() async {
-        latest += 1
-        let ask = latest
+        asked += 1
+        let ask = asked
         // 連不上（沒網路、網站掛了）就照上次的結果，不因此擋人。
-        guard let minimum = try? await source.minimumVersion(), ask == latest else { return }
+        guard let minimum = try? await source.minimumVersion(), ask > applied else { return }
+        applied = ask
         defaults.set(minimum.description, forKey: Self.minimumKey)
         isOutdated = Self.isOutdated(current, below: minimum)
     }
