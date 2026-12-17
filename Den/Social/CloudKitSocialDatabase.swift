@@ -169,8 +169,10 @@ extension CloudKitSocialDatabase: SocialDatabase {
 
     func deleteProfile(_ profile: FriendProfile, edgesTo people: Set<String>) async throws {
         let names = try await secret.names()
-        let mine = [names.profile, profile.id, SocialRecord.handleName(profile.handle)] + people.map(names.edge(to:))
-        try await delete(mine, andMineAmong: query(.edge, "from", is: profile.id))
+        // 16.0 的檔案用檔案 ID 取名，別人可能先佔走：只刪自己建的，否則刪除永遠失敗。
+        let oldProfile = try await records([profile.id])
+        try await delete([names.profile, SocialRecord.handleName(profile.handle)] + people.map(names.edge(to:)),
+                         andMineAmong: query(.edge, "from", is: profile.id) + oldProfile)
     }
 
     func profileID(handle: String) async throws -> String? {

@@ -200,8 +200,9 @@ extension FakeSocialDatabase: SocialDatabase {
 
     func deleteProfile(_ profile: FriendProfile, edgesTo people: Set<String>) async throws {
         try await cloud.arrive()
-        try delete([names.profile, profile.id, "h_" + profile.handle] + people.map(names.edge(to:)),
-                   andMineAmong: query { if case .edge(let edge) = $0 { edge.from == profile.id } else { false } })
+        let oldProfile = cloud.records[profile.id].map { [(name: profile.id, stored: $0)] } ?? []
+        try delete([names.profile, "h_" + profile.handle] + people.map(names.edge(to:)),
+                   andMineAmong: query { if case .edge(let edge) = $0 { edge.from == profile.id } else { false } } + oldProfile)
     }
 
     func profileID(handle: String) async throws -> String? {

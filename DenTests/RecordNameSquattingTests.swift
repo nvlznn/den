@@ -70,6 +70,16 @@ struct RecordNameSquattingTests {
         #expect(try await mallory.social.search(handle: "cat")?.id == "cat")
     }
 
+    /// 16.0 的檔案名稱（就是檔案 ID）被別人佔走：還是刪得掉自己的檔案，別人的紀錄不動。
+    @Test func squattedOldNamesCannotBlockDeletingTheProfile() async throws {
+        let mallory = try await signUp("mallory")
+        try squat("cat", by: mallory)
+        let cat = try await signUp("cat")
+        try await cat.social.deleteProfile()
+        #expect(cat.social.phase == .needsProfile)
+        #expect(cloud.creator(of: "cat") == "mallory")
+    }
+
     /// 16.0 的第 1 版名稱也算得出來：被佔走了，房主還是改得了房間。
     @Test func squattedOldFirstVersionNameCannotLockTheOwnerOut() async throws {
         let amy = try await signUp("amy"), ben = try await signUp("ben")
