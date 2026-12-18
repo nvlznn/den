@@ -2,22 +2,27 @@ import SwiftUI
 
 /// 專注結束後的慶祝畫面：上面是跳舞的角色，中間是專注時長，下面是慶祝的話。
 /// 升級時 LCD 放像素煙火、整個畫面噴彩帶，等級變化那行彈出來。
-/// 剛孵化的話，下面的按鈕變成幫新夥伴取名字，預設是原本的名字。
+/// 剛孵化的話多一行名字（預設原本的名字），旁邊的鉛筆可以改；分享圖片跟著改，按 Done 才存。
 struct CelebrationView: View {
     let celebration: Celebration
-    /// 關掉畫面；剛孵化時帶著使用者取的名字。存不進去會丟錯，畫面留著。
+    /// 關掉畫面；剛孵化時帶著名字。存不進去會丟錯，畫面留著。
     let onDone: (_ name: String?) throws -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appearedAt = Date.now
     @State private var showsLevelUp = false
     @State private var isNaming = false
-    @State private var name = ""
+    @State private var name: String
+    @State private var draft = ""
     @State private var error: String?
     /// 名字存不進去：改成可以直接關掉，之後再到 Characters 改名。
     @State private var namingFailed = false
 
-    private var asksForName: Bool { celebration.didHatch && !namingFailed }
+    init(celebration: Celebration, onDone: @escaping (_ name: String?) throws -> Void) {
+        self.celebration = celebration
+        self.onDone = onDone
+        _name = State(initialValue: celebration.characterName)
+    }
 
     private var character: PetCharacter {
         PetSprites.character(id: celebration.characterID)
@@ -36,7 +41,7 @@ struct CelebrationView: View {
             )
             .aspectRatio(1, contentMode: .fit)
             .overlay(alignment: .topTrailing) {
-                if let shareCard = ShareCard(celebration: celebration, character: character,
+                if let shareCard = ShareCard(celebration: celebration, name: name, character: character,
                                              day: DayBoundary.current.shift(appearedAt)) {
                     ShareCardButton { shareCard }
                         .font(.title3)
@@ -71,17 +76,37 @@ struct CelebrationView: View {
                 .font(.title3.weight(.semibold))
                 .multilineTextAlignment(.center)
 
+            if celebration.didHatch {
+                // 左邊留一樣寬的空位，名字才會置中；名字太長就縮小，鉛筆不會被擠出去。
+                HStack(spacing: 0) {
+                    Color.clear.frame(width: 44, height: 44)
+                    Text(name)
+                        .font(.title2.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                    if namingFailed {
+                        Color.clear.frame(width: 44, height: 44)
+                    } else {
+                        Button {
+                            draft = name
+                            isNaming = true
+                        } label: {
+                            Image(systemName: "pencil")
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Rename")
+                    }
+                }
+                .smoothChanges(of: name)
+            }
+
             Spacer(minLength: 0)
 
             Button {
-                if asksForName {
-                    name = character.name
-                    isNaming = true
-                } else {
-                    finish(naming: nil)
-                }
+                finish(naming: celebration.didHatch && !namingFailed ? name : nil)
             } label: {
-                Text(asksForName ? "Name Your New Friend" : "Done")
+                Text("Done")
                     .fontWeight(.bold)
                     .frame(maxWidth: .infinity)
             }
@@ -97,14 +122,16 @@ struct CelebrationView: View {
         }
         .background(Color(.systemBackground))
         .alert("Name Your New Friend", isPresented: $isNaming) {
-            TextField(character.name, text: $name)
-                .onChange(of: name) { _, value in
+            TextField(character.name, text: $draft)
+                .onChange(of: draft) { _, value in
                     if value.count > CharacterCollection.maxNameLength {
-                        name = String(value.prefix(CharacterCollection.maxNameLength))
+                        draft = String(value.prefix(CharacterCollection.maxNameLength))
                     }
                 }
             Button("Cancel", role: .cancel) {}
-            Button("Save") { finish(naming: name) }
+            Button("Save") {
+                name = CharacterCollection.nickname(from: draft, for: character.id) ?? character.name
+            }
         }
         .errorAlert($error)
         .onAppear {
@@ -119,6 +146,7 @@ struct CelebrationView: View {
             try onDone(name)
         } catch {
             namingFailed = true
+            self.name = celebration.characterName
             self.error = .couldntSave
         }
     }

@@ -8,9 +8,10 @@ enum ShareCard: Equatable {
     case levelUp(level: Int, character: PetCharacter, totalFocus: TimeInterval, date: Date)
 
     /// 孵化或升級才能分享；孵化也算升級，用孵化那張。
-    init?(celebration: Celebration, character: PetCharacter, day: Date) {
+    /// `name` 是慶祝畫面上目前的名字，剛孵化的可能已經改過。
+    init?(celebration: Celebration, name: String, character: PetCharacter, day: Date) {
         if celebration.didHatch {
-            self = .hatch(character: character, name: celebration.characterName, date: day)
+            self = .hatch(character: character, name: name, date: day)
         } else if celebration.didLevelUp {
             self = .levelUp(level: celebration.levelAfter, character: character, totalFocus: celebration.totalFocus, date: day)
         } else {

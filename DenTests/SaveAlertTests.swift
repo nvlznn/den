@@ -131,14 +131,31 @@ struct SaveAlertTests {
             isClosed = true
         }) { window in
             let screen = ScreenDriver(window)
-            try await screen.press("Name Your New Friend")
-            try await screen.waitForAlert("Name Your New Friend")
-            try await screen.press("Save")
+            try await screen.press("Done")
             try await screen.waitForAlert(failed)
-            // 一直存不進去也要關得掉。
             try await screen.press("OK")
+            // 存不進去就不能再改（改了也存不了），之後到 Characters 改。
+            #expect(!screen.isShowing("Rename"))
+            // 一直存不進去也要關得掉。
             try await screen.press("Done")
             #expect(isClosed)
+        }
+    }
+
+    /// 改名後留在慶祝畫面，名字馬上換掉；按 Done 才存。
+    @Test func renamingANewFriendStaysOnTheCelebration() async throws {
+        var saved: String?
+        let hatched = Celebration(characterID: "raymii", duration: 1800, levelBefore: 0, levelAfter: 1, characterName: "Raymii", totalFocus: Level.secondsPerLevel, didHatch: true)
+        try await TestApp().show(CelebrationView(celebration: hatched) { saved = $0 }) { window in
+            let screen = ScreenDriver(window)
+            try await screen.press("Rename")
+            try await screen.waitForAlert("Name Your New Friend")
+            try await type("Pal", in: screen)
+            try await screen.press("Save")
+            _ = try await screen.wait(for: "the new name") { screen.isShowing("Pal") ? true : nil }
+            #expect(saved == nil)
+            try await screen.press("Done")
+            #expect(saved == "Pal")
         }
     }
 

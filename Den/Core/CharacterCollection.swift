@@ -172,12 +172,13 @@ struct CharacterCollection: Codable, Equatable, Sendable {
     /// Blank, or the species name itself, goes back to the default name.
     mutating func rename(_ characterID: String, to name: String) {
         guard revealed.contains(characterID) else { return }
-        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxNameLength))
-        if trimmed.isEmpty || trimmed == PetSprites.character(id: characterID).name {
-            nicknames[characterID] = nil
-        } else {
-            nicknames[characterID] = trimmed
-        }
+        nicknames[characterID] = Self.nickname(from: name, for: characterID)
+    }
+
+    /// 使用者打的名字整理成暱稱；空白或跟原名一樣就是 nil，用原名。
+    static func nickname(from name: String, for characterID: String) -> String? {
+        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxNameLength))
+        return trimmed.isEmpty || trimmed == PetSprites.character(id: characterID).name ? nil : trimmed
     }
 
     // Preserve data from the earlier single-color development build as well.

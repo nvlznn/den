@@ -31,14 +31,14 @@ struct ShareCardTests {
         #expect(try png("mochi") != png("pingu"))
     }
 
-    /// 孵化優先（孵化也算升級），只升級就用升級那張，都沒有就不能分享。
+    /// 孵化優先（孵化也算升級），名字用畫面上目前的；只升級就用升級那張，都沒有就不能分享。
     @Test func celebrationPicksItsCard() {
         func card(levelAfter: Int, didHatch: Bool) -> ShareCard? {
             let celebration = Celebration(characterID: "mochi", duration: 1800, levelBefore: 1, levelAfter: levelAfter,
                                           characterName: "Mochi", totalFocus: 9000, didHatch: didHatch)
-            return ShareCard(celebration: celebration, character: character, day: date)
+            return ShareCard(celebration: celebration, name: "Pal", character: character, day: date)
         }
-        #expect(card(levelAfter: 2, didHatch: true) == .hatch(character: character, name: "Mochi", date: date))
+        #expect(card(levelAfter: 2, didHatch: true) == .hatch(character: character, name: "Pal", date: date))
         #expect(card(levelAfter: 2, didHatch: false) == .levelUp(level: 2, character: character, totalFocus: 9000, date: date))
         #expect(card(levelAfter: 1, didHatch: false) == nil)
     }
