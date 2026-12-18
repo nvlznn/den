@@ -100,16 +100,16 @@ struct StatisticsView: View {
                         Button("Today") { select(period: range.period, containing: now) }
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
                     NavigationLink {
                         RecordsView()
                     } label: {
                         Image(systemName: "book.closed")
                     }
                     .accessibilityLabel("Records")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    ShareCardButton { shareCard(stats: stats, now: now) }
+                    ShareCardButton { shareCard(stats: stats, now: now) } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
                 }
             }
         }

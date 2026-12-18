@@ -131,8 +131,9 @@ struct ShareCardImage: View {
 }
 
 /// 分享鍵：按下才畫圖，交給系統分享選單（裡面有「儲存影像」）。
-struct ShareCardButton: View {
+struct ShareCardButton<Label: View>: View {
     let card: () -> ShareCard
+    @ViewBuilder let label: () -> Label
     @State private var shared: SharedImage?
     @State private var error: String?
 
@@ -140,9 +141,7 @@ struct ShareCardButton: View {
         Button {
             if let image = card().image() { shared = SharedImage(image: image) } else { error = .couldntShare }
         } label: {
-            Image(systemName: "square.and.arrow.up")
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+            label()
         }
         .accessibilityLabel("Share")
         .appSheet(item: $shared) { shared in

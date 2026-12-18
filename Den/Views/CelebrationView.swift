@@ -43,10 +43,14 @@ struct CelebrationView: View {
             .overlay(alignment: .topTrailing) {
                 if let shareCard = ShareCard(celebration: celebration, name: name, character: character,
                                              day: DayBoundary.current.shift(appearedAt)) {
-                    ShareCardButton { shareCard }
-                        .font(.title3)
-                        .foregroundStyle(LCDPalette.pixelOn)
-                        .padding(6)
+                    ShareCardButton { shareCard } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .font(.title3)
+                    .foregroundStyle(LCDPalette.pixelOn)
+                    .padding(6)
                 }
             }
 
