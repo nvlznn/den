@@ -605,10 +605,6 @@ enum StatsFormat {
         }
     }
 
-    private static let monthDay = formatter("Md")
-    private static let shortMonth = formatter("MMM")
-    private static let dayNumber = formatter("d")
-
     /// 熱力圖一頁的標題：「2025 年 12 月」、「2025 年 10–12 月」、「2025 年」。
     static func pageTitle(_ page: StatsPage) -> String {
         switch page.period {
@@ -623,12 +619,12 @@ enum StatsFormat {
         }
     }
 
-    /// 格子上的字：日是「6」，週是「10/6」，月是「Oct」。
-    static func cellLabel(_ date: Date, period: StatsPeriod) -> String {
+    /// 格子上的字：日是「6」（中文也不加「日」，跟日曆一樣），週是「10/6」，月是「Oct」。
+    static func cellLabel(_ date: Date, period: StatsPeriod, locale: Locale = .current) -> String {
         switch period {
-        case .day: dayNumber.string(from: date)
-        case .week: monthDay.string(from: date)
-        case .month: shortMonth.string(from: date)
+        case .day: Calendar.current.component(.day, from: date).formatted(.number.locale(locale))
+        case .week: date.formatted(Date.FormatStyle(locale: locale).month(.defaultDigits).day())
+        case .month: date.formatted(Date.FormatStyle(locale: locale).month(.abbreviated))
         }
     }
 
