@@ -265,7 +265,6 @@ struct NewOwnerSheet: View {
 
     var body: some View {
         NavigationStack {
-            // 固定清單：打開時的房間資料，開著的時候不會變。
             List(room.members.filter { $0.id != social.me?.id }) { person in
                 Button {
                     chosen = person
@@ -274,6 +273,7 @@ struct NewOwnerSheet: View {
                 }
                 .foregroundStyle(Color.primary)
             }
+            .smoothChanges(of: room.members)
             .navigationTitle("Choose New Owner")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

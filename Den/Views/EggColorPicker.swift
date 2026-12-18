@@ -54,6 +54,7 @@ struct EggColorPicker: View {
             }
         }
         .smoothChanges(of: selection)
-        .smoothChanges(of: collection.ownedIDs.count + reservedIDs.count)
+        .smoothChanges(of: collection.ownedIDs)
+        .smoothChanges(of: reservedIDs)
     }
 }
