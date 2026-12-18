@@ -49,6 +49,48 @@ final class TestApp {
         await me.reload()
     }
 
+    /// 極端資料：會變長的文字都塞到上限，用最寬、又不能斷行的「W」；數字放到很大。看畫面會不會被擠壞。
+    func fillExtreme() async throws {
+        let context = container.mainContext
+        ScreenshotDemo.seed(context)
+        for tag in try context.fetch(FetchDescriptor<FocusTag>()) {
+            tag.name = Extreme.text(CharacterCollection.maxNameLength - 1) + "\(tag.order)"
+        }
+        let library = try #require(CharacterLibrary.current(in: context))
+        var collection = library.collection
+        for id in collection.ownedIDs { collection.rename(id, to: Extreme.text(CharacterCollection.maxNameLength)) }
+        library.collection = collection
+
+        // 很久以前的一大段：等級和總時數變得很大。
+        let tag = try context.fetch(FetchDescriptor<FocusTag>()).first
+        let longAgo = Date.now.addingTimeInterval(-Extreme.hugeSeconds - 86_400)
+        context.insert(FocusSession(startedAt: longAgo, endedAt: longAgo.addingTimeInterval(Extreme.hugeSeconds), tag: tag, characterID: "raymii"))
+        // 今天很多段：次數變三位數。
+        let now = Date.now
+        let shifted = DayBoundary.current.shift(now)
+        let dayStart = Calendar.current.startOfDay(for: shifted).addingTimeInterval(now.timeIntervalSince(shifted))
+        let first = max(dayStart, now.addingTimeInterval(-800))
+        for index in 0..<120 {
+            let start = first.addingTimeInterval(Double(index) * 6)
+            context.insert(FocusSession(startedAt: start, endedAt: start.addingTimeInterval(5), tag: tag, characterID: "raymii"))
+        }
+        try context.save()
+
+        let stats = PublicStats(todaySeconds: 86_340, todayEnds: .distantFuture, weekSeconds: 604_000, weekEnds: .distantFuture,
+                                level: Int(Extreme.hugeSeconds / Level.secondsPerLevel), monthSeconds: 2_600_000, monthEnds: .distantFuture)
+        try await me.social.createProfile(handle: Extreme.handle("m"), displayName: Extreme.text(HandleRules.nameLength.upperBound),
+                                          stats: stats, characterID: "mochi")
+        let friend = FakePerson("amy", on: cloud)
+        try await friend.social.createProfile(handle: Extreme.handle("a"), displayName: Extreme.text(HandleRules.nameLength.upperBound),
+                                              stats: stats, characterID: "pingu")
+        await friend.social.load()
+        for (a, b) in [(me, friend), (friend, me)] { #expect(await a.social.sendRequest(to: b.id)) }
+        let room = try await me.rooms.createRoom(name: Extreme.text(HandleRules.nameLength.upperBound),
+                                                 description: Extreme.text(RoomRules.descriptionLength.upperBound))
+        try await friend.rooms.join(room.link)
+        await me.reload()
+    }
+
     func wrap(_ view: some View) -> some View {
         view
             .environment(controller)
@@ -101,5 +143,17 @@ extension UIWindow {
         }
         guard let data = image.cgImage?.dataProvider?.data as Data? else { return 0 }
         return Set(stride(from: 0, to: data.count - 3, by: 4).map { data[$0..<$0 + 4] }).count
+    }
+}
+
+/// 極端值：最寬又不能斷行的字、很大的數字。
+enum Extreme {
+    static let hugeSeconds: TimeInterval = 100_000 * 3600
+
+    static func text(_ length: Int) -> String { String(repeating: "W", count: length) }
+
+    /// ID 只能小寫英數和底線；結尾不同，兩個人才不會撞名。
+    static func handle(_ last: Character) -> String {
+        String(repeating: "w", count: HandleRules.handleLength.upperBound - 1) + String(last)
     }
 }

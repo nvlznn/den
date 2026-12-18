@@ -40,7 +40,7 @@ enum TagMaintenance {
 
     /// 加在最後面。空白的名稱不處理。新增、改名、排序、刪除存不進去時都維持原樣並丟出錯誤。
     static func add(name: String, context: ModelContext) throws {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = cleaned(name)
         guard !name.isEmpty else { return }
         let last = (try? context.fetch(FetchDescriptor<FocusTag>()))?.map(\.order).max() ?? -1
         context.insert(FocusTag(name: name, order: last + 1))
@@ -49,9 +49,10 @@ enum TagMaintenance {
         try context.saveOrRollback()
     }
 
-    /// 改名，底下的紀錄一起改。空白的名稱不處理。
+    /// 改名，底下的紀錄一起改。空白的名稱、沒改的名稱不處理（以前存下來超過上限的名稱也不會被截短）。
     static func rename(_ tag: FocusTag, to name: String, context: ModelContext) throws {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard name.trimmingCharacters(in: .whitespacesAndNewlines) != tag.name else { return }
+        let name = cleaned(name)
         guard !name.isEmpty else { return }
         tag.name = name
         for session in tag.sessions ?? [] { session.tagName = name }
@@ -109,6 +110,16 @@ enum TagMaintenance {
             changed = true
         }
         return changed
+    }
+
+    /// 輸入框裡的名稱，最多 `FocusTag.maxNameLength` 字。以前存下來的長名稱打開改名時照原樣顯示，改了才套用上限。
+    static func draft(_ value: String, renaming original: String?) -> String {
+        value == original ? value : String(value.prefix(FocusTag.maxNameLength))
+    }
+
+    /// 去頭尾空白，最多 `FocusTag.maxNameLength` 字。
+    private static func cleaned(_ name: String) -> String {
+        String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(FocusTag.maxNameLength))
     }
 
     private static func normalized(_ name: String) -> String {

@@ -117,7 +117,7 @@ private struct FriendRow: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(DurationText.hoursAndMinutes(person.stats.today(at: .now)))
                     .monospacedDigit()
-                Text(verbatim: "Lv \(person.stats.level)")
+                Text(Level.label(person.stats.level))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

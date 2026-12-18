@@ -8,12 +8,17 @@ struct ShareCardTests {
     private let character = PetSprites.character(id: "mochi")
     private let date = Date(timeIntervalSince1970: 1_800_000_000)
 
-    @Test(arguments: ["today", "hatch", "levelUp"])
+    /// 一般值和極端值（名字塞滿最寬的字、數字很大）。
+    @Test(arguments: ["today", "hatch", "levelUp", "today-extreme", "hatch-extreme", "levelUp-extreme"])
     func everyCardIsA1080By1920Image(kind: String) throws {
+        let longName = Extreme.text(CharacterCollection.maxNameLength)
         let cards: [String: ShareCard] = [
             "today": .today(duration: 15_900, sessions: 6, character: character, characterName: "Mochi", date: date),
             "hatch": .hatch(character: character, name: "Mochi", date: date),
             "levelUp": .levelUp(level: 12, character: character, totalFocus: 310_200, date: date),
+            "today-extreme": .today(duration: 86_340, sessions: 120, character: character, characterName: longName, date: date),
+            "hatch-extreme": .hatch(character: character, name: longName, date: date),
+            "levelUp-extreme": .levelUp(level: 100_000, character: character, totalFocus: Extreme.hugeSeconds, date: date),
         ]
         let image = try #require(cards[kind]?.image())
         try image.saveScreenshot(named: "share-\(kind)")

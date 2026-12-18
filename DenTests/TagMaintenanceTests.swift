@@ -133,6 +133,37 @@ struct TagMaintenanceTests {
         #expect(tag.name == "Math")
     }
 
+    /// 標籤名稱跟其他名字一樣最多 20 字，新增和改名都一樣。
+    @Test func tagNamesAreCappedAtTheLimit() throws {
+        let long = String(repeating: "W", count: FocusTag.maxNameLength + 10)
+        try TagMaintenance.add(name: long, context: context)
+        let tag = try #require(try tags().first)
+        #expect(tag.name.count == FocusTag.maxNameLength)
+        try TagMaintenance.rename(tag, to: " " + long, context: context)
+        #expect(tag.name == String(long.prefix(FocusTag.maxNameLength)))
+    }
+
+    /// 輸入框：打太長會被截；以前的長名稱打開改名時照原樣顯示。
+    @Test func draftIsCappedExceptAnOldLongName() {
+        let long = String(repeating: "W", count: FocusTag.maxNameLength + 10)
+        #expect(TagMaintenance.draft(long, renaming: nil).count == FocusTag.maxNameLength)
+        #expect(TagMaintenance.draft(long, renaming: long) == long)
+        #expect(TagMaintenance.draft(long + "X", renaming: long).count == FocusTag.maxNameLength)
+        #expect(TagMaintenance.draft("Gym", renaming: nil) == "Gym")
+    }
+
+    /// 以前存下來超過上限的名稱，改名時沒改就按儲存，不會被截短。
+    @Test func savingAnOldLongNameUnchangedKeepsIt() throws {
+        let long = String(repeating: "W", count: FocusTag.maxNameLength + 10)
+        let tag = FocusTag(name: long, order: 0)
+        context.insert(tag)
+        let record = session(tag: tag)
+        try context.save()
+        try TagMaintenance.rename(tag, to: long, context: context)
+        #expect(tag.name == long)
+        #expect(record.tagName == long)
+    }
+
     @Test func reorderingFollowsTheGivenOrder() throws {
         let a = FocusTag(name: "A", order: 0)
         let b = FocusTag(name: "B", order: 1)

@@ -21,5 +21,7 @@ final class FocusTag {
         self.order = order
     }
 
+    static let maxNameLength = 20
+
     static let defaultNames = [String(localized: "Study"), String(localized: "Work"), String(localized: "Other")]
 }

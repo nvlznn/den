@@ -3,6 +3,13 @@ import Testing
 @testable import Den
 
 struct LevelTests {
+    /// 等級到處都照語言加千分位，跟句子裡的寫法一樣。
+    @Test func levelLabelGroupsDigits() {
+        #expect(Level.label(7) == "Lv 7")
+        #expect(Level.label(20_000) == "Lv \(20_000.formatted())")
+        #expect(Level.label(20_000) != "Lv 20000")
+    }
+
     @Test func startsAtZero() {
         let level = Level(totalSeconds: 0)
         #expect(level.number == 0)

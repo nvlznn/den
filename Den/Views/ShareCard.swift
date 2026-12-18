@@ -111,7 +111,7 @@ struct ShareCardImage: View {
             case let .levelUp(level, character, totalFocus, date):
                 self.character = character
                 label = String(localized: "Level Up")
-                headline = "Lv \(level)"
+                headline = Level.label(level)
                 detail = String(localized: "\(DurationText.hoursAndMinutes(totalFocus)) in total")
                 self.date = date
             }

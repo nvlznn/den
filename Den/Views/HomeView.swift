@@ -311,6 +311,7 @@ private struct SettingRow: View {
                 if hasDot { FreeEggDot() }
                 Text(value)
                     .foregroundStyle(Color.secondary)
+                    .lineLimit(1)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color(.tertiaryLabel))

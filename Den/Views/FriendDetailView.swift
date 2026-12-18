@@ -39,7 +39,7 @@ struct FriendDetailView: View {
                 let today = person.stats.today(at: .now)
                 let week = person.stats.week(at: .now)
                 LabeledContent("Level") {
-                    Text(verbatim: "Lv \(person.stats.level)")
+                    Text(Level.label(person.stats.level))
                         .rollingNumber(Double(person.stats.level))
                 }
                 LabeledContent("Today") {

@@ -61,6 +61,10 @@ struct TagSheet: View {
                 Button("Cancel", role: .cancel) {}
                 Button("Save") { rename(tag) }
             }
+            .onChange(of: nameDraft) { _, value in
+                let capped = TagMaintenance.draft(value, renaming: renaming?.name)
+                if capped != value { nameDraft = capped }
+            }
             .errorAlert($error)
         }
     }
