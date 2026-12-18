@@ -69,6 +69,7 @@ struct NotificationsView: View {
                 }
             }
         }
+        .smoothChanges(of: [notifications.isDenied, timerEnds, alarmMode, social.hasProfileFlag])
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .task { await notifications.refresh() }

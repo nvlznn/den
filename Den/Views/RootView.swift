@@ -71,7 +71,7 @@ struct RootView: View {
                     }
                 }
             }
-            .animation(.default, value: controller.timer.isRunning)
+            .smoothChanges(of: controller.timer.isRunning)
 
             if showsEggWaiting {
                 EggWaitingView(phase: eggPhase, target: eggTarget)

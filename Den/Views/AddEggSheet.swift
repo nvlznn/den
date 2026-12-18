@@ -54,6 +54,8 @@ struct AddEggSheet: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 28)
                 .padding(.bottom, 24)
+                .smoothChanges(of: store.isBusy)
+                .smoothChanges(of: [hasReached(.friends), hasReached(.level)])
             }
 
             .navigationTitle("New Egg")
@@ -115,6 +117,7 @@ struct AddEggSheet: View {
             } else {
                 Text(verbatim: "\(value(for: milestone)) / \(collection.nextGoal(milestone))")
                     .monospacedDigit()
+                    .rollingNumber(Double(value(for: milestone)))
                     .foregroundStyle(.secondary)
             }
         }

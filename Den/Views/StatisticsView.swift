@@ -56,8 +56,14 @@ struct StatisticsView: View {
                 }
 
                 Section("Overview") {
-                    LabeledContent("Sessions", value: "\(stats.totalSessions)")
-                    LabeledContent("Time", value: DurationText.hoursAndMinutes(stats.totalDuration))
+                    LabeledContent("Sessions") {
+                        Text(verbatim: "\(stats.totalSessions)")
+                            .rollingNumber(Double(stats.totalSessions))
+                    }
+                    LabeledContent("Time") {
+                        Text(DurationText.hoursAndMinutes(stats.totalDuration))
+                            .rollingNumber(stats.totalDuration)
+                    }
                 }
 
                 if let title = StatsFormat.summaryTitle(range.period) {
@@ -86,6 +92,9 @@ struct StatisticsView: View {
                     }
                 }
             }
+            .smoothChanges(of: range)
+            .smoothChanges(of: page)
+            .smoothChanges(of: items)
             .navigationTitle("Statistics")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

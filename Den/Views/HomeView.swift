@@ -83,7 +83,10 @@ struct HomeView: View {
             }
             .padding(.bottom, 8)
         }
-        .animation(.default, value: timer.isRunning)
+        .smoothChanges(of: timer.isRunning)
+        .smoothChanges(of: timer.active?.isPaused)
+        .smoothChanges(of: controller.otherDevices.notice(at: .now))
+        .smoothChanges(of: roomStore.rooms.map(\.id))
         .alert("Abort Session?", isPresented: $isConfirmingAbort) {
             Button("Abort", role: .destructive) { controller.abort() }
             Button("Cancel", role: .cancel) {}
@@ -138,8 +141,14 @@ struct HomeView: View {
                 }
             } else {
                 Section("Today") {
-                    LabeledContent("Sessions", value: "\(today.count)")
-                    LabeledContent("Time", value: DurationText.hoursAndMinutes(today.duration))
+                    LabeledContent("Sessions") {
+                        Text(verbatim: "\(today.count)")
+                            .rollingNumber(Double(today.count))
+                    }
+                    LabeledContent("Time") {
+                        Text(DurationText.hoursAndMinutes(today.duration))
+                            .rollingNumber(today.duration)
+                    }
                 }
 
                 Section("Focus") {
@@ -241,11 +250,13 @@ struct LevelProgressView: View {
             isEgg ? String(localized: "\(timeLeft) to hatch") : String(localized: "\(timeLeft) to Lv \(level.number + 1)")
         }
 
+        // 進度每秒都在變，不做動畫；只有「可以升級了」切換時才平順地過去：跳到全滿，升級或放棄後退回實際的進度。
         VStack(alignment: .leading, spacing: 8) {
             SegmentedProgressBar(progress: isLevelUpPending ? 1 : level.progressToNext)
                 .frame(height: 18)
             Text(text)
         }
+        .smoothChanges(of: isLevelUpPending)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isLevelUpPending ? Text(text) : Text("Progress to Lv \(level.number + 1)"))
         .accessibilityValue(isLevelUpPending ? Text(verbatim: "") : Text("Focus \(timeLeft) more to evolve"))
@@ -305,6 +316,8 @@ private struct SettingRow: View {
                     .foregroundStyle(Color(.tertiaryLabel))
             }
         }
+        .smoothChanges(of: value)
+        .smoothChanges(of: hasDot)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(hasDot ? "\(value), \(FreeEggDot.accessibilityValue)" : value)
@@ -368,6 +381,8 @@ private struct RunningTime: View {
             .accessibilityHint("Change tag")
         }
         .padding(.top, 32)
+        .smoothChanges(of: tagName)
+        .smoothChanges(of: session.isPaused)
     }
 
     private func accessibilityText(_ seconds: Int, overtime: Int) -> String {
@@ -425,6 +440,8 @@ private struct TagPopoverList: View {
             width: Self.width,
             height: min(CGFloat(tags.count), 6.5) * Self.rowHeight + Self.verticalInset * 2
         )
+        .smoothChanges(of: selectedID)
+        .smoothChanges(of: tags.map(ShownTag.init))
     }
 }
 

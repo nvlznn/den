@@ -80,6 +80,7 @@ struct FriendsView: View {
                 }
             }
         }
+        .smoothChanges(of: [social.requests, social.friends])
         .refreshable { await social.refresh() }
     }
 }
@@ -247,6 +248,7 @@ struct HandleField: View {
                     .foregroundStyle(availability == .available ? Color.green : Color.red)
             }
         }
+        .smoothChanges(of: availability)
         .task(id: HandleRules.normalize(handle)) {
             availability = nil
             let value = HandleRules.normalize(handle)
@@ -268,17 +270,23 @@ struct DisplayNameField: View {
     @Binding var name: String
     var placeholder: String
 
+    private var problem: String? {
+        guard !name.isEmpty else { return nil }
+        return HandleRules.problem(displayName: HandleRules.cleanName(name))?.nameMessage
+    }
+
     var body: some View {
         Section {
             TextField(placeholder.isEmpty ? String(localized: "Display Name") : placeholder, text: $name)
         } header: {
             Text("Display Name")
         } footer: {
-            if let problem = HandleRules.problem(displayName: HandleRules.cleanName(name)), !name.isEmpty {
-                Text(problem.nameMessage)
+            if let problem {
+                Text(problem)
                     .foregroundStyle(Color.red)
             }
         }
+        .smoothChanges(of: problem)
     }
 }
 

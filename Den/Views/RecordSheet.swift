@@ -57,6 +57,7 @@ struct RecordSheet: View {
                     }
                 }
             }
+            .smoothChanges(of: tags.map(ShownTag.init))
             .navigationTitle(editing == nil ? "Add Record" : "Edit Record")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

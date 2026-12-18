@@ -81,6 +81,7 @@ struct RoomInfoSheet: View {
                     }
                 }
             }
+            .smoothChanges(of: room)
             .navigationTitle(room?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -195,6 +196,8 @@ struct InviteFriendsView: View {
                 .foregroundStyle(Color.primary)
             }
         }
+        .smoothChanges(of: candidates)
+        .smoothChanges(of: selected)
         .navigationTitle("Invite Friends")
         .toolbar {
             Button("Send") {
@@ -262,6 +265,7 @@ struct NewOwnerSheet: View {
 
     var body: some View {
         NavigationStack {
+            // 固定清單：打開時的房間資料，開著的時候不會變。
             List(room.members.filter { $0.id != social.me?.id }) { person in
                 Button {
                     chosen = person

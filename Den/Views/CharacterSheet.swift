@@ -46,13 +46,18 @@ struct CharacterSheet: View {
                     }
                     // 和 Statistics 一樣包含手動補的紀錄，所以會比上面每隻加起來多。
                     Section {
-                        LabeledContent("Total Focus Time", value: DurationText.hoursAndMinutes(
-                            sessions.reduce(0) { $0 + max(0, $1.duration) }))
+                        let total = sessions.reduce(0) { $0 + max(0, $1.duration) }
+                        LabeledContent("Total Focus Time") {
+                            Text(DurationText.hoursAndMinutes(total))
+                                .rollingNumber(total)
+                        }
                     }
                 } else {
                     ProgressView()
                 }
             }
+            .smoothChanges(of: library?.collection)
+            .smoothChanges(of: totals)
             .navigationTitle("Characters")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -53,5 +53,7 @@ struct EggColorPicker: View {
                 .accessibilityAddTraits(selection == color ? .isSelected : [])
             }
         }
+        .smoothChanges(of: selection)
+        .smoothChanges(of: collection.ownedIDs.count + reservedIDs.count)
     }
 }

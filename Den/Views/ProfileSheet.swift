@@ -33,7 +33,10 @@ struct ProfileSheet: View {
                         NavigationLink {
                             BlockedList()
                         } label: {
-                            LabeledContent("Blocked", value: "\(social.blocked.count)")
+                            LabeledContent("Blocked") {
+                                Text(verbatim: "\(social.blocked.count)")
+                                    .rollingNumber(Double(social.blocked.count))
+                            }
                         }
                     }
 
@@ -44,6 +47,7 @@ struct ProfileSheet: View {
                     }
                 }
             }
+            .smoothChanges(of: social.me)
             .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -168,6 +172,7 @@ struct BlockedList: View {
                 }
             }
         }
+        .smoothChanges(of: social.blocked)
         .navigationTitle("Blocked")
     }
 }

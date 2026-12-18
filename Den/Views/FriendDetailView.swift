@@ -36,11 +36,23 @@ struct FriendDetailView: View {
             .listRowBackground(Color.clear)
 
             Section {
-                LabeledContent("Level") { Text(verbatim: "Lv \(person.stats.level)") }
-                LabeledContent("Today", value: DurationText.hoursAndMinutes(person.stats.today(at: .now)))
-                LabeledContent("This Week", value: DurationText.hoursAndMinutes(person.stats.week(at: .now)))
+                let today = person.stats.today(at: .now)
+                let week = person.stats.week(at: .now)
+                LabeledContent("Level") {
+                    Text(verbatim: "Lv \(person.stats.level)")
+                        .rollingNumber(Double(person.stats.level))
+                }
+                LabeledContent("Today") {
+                    Text(DurationText.hoursAndMinutes(today))
+                        .rollingNumber(today)
+                }
+                LabeledContent("This Week") {
+                    Text(DurationText.hoursAndMinutes(week))
+                        .rollingNumber(week)
+                }
             }
         }
+        .smoothChanges(of: person)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await social.refresh() }
         .toolbar {

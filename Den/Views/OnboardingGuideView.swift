@@ -69,6 +69,7 @@ struct OnboardingGuideView: View {
             .scrollBounceBehavior(.basedOnSize)
 
             HStack(spacing: 8) {
+                // 固定清單：導覽的頁數和插圖都是固定的，換頁的動畫在下面另外做。
                 ForEach(0..<titles.count, id: \.self) { page in
                     Capsule()
                         .fill(page == step ? Color.accentColor : Color.secondary.opacity(0.25))

@@ -120,7 +120,7 @@ struct StatsPage: Hashable, Sendable {
 
 /// 一段期間的專注統計。紀錄依開始時間歸到期間與分組。
 struct FocusStats: Sendable {
-    struct Item: Sendable {
+    struct Item: Equatable, Sendable {
         var startedAt: Date
         var duration: TimeInterval
         var tagName: String

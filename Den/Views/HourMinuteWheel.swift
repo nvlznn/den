@@ -25,6 +25,8 @@ struct HourMinuteWheel: View {
         }
         .pickerStyle(.wheel)
         .labelsHidden()
+        // 到最長時數時分鐘只剩 0。
+        .smoothChanges(of: minuteOptions)
     }
 
     /// 只列出在範圍內的分鐘，例如上限 3 小時時，3 hr 那一格只有 0 min。

@@ -91,6 +91,8 @@ struct RoomsView: View {
                 }
             }
         }
+        .smoothChanges(of: roomStore.invites)
+        .smoothChanges(of: roomStore.rooms)
         .refreshable { await roomStore.load() }
     }
 }
@@ -104,12 +106,14 @@ private struct RoomRow: View {
             HStack(spacing: 12) {
                 Label {
                     Text(verbatim: "\(room.members.count)/\(RoomRules.maxMembers)")
+                        .rollingNumber(Double(room.members.count))
                 } icon: {
                     Image(systemName: "person.2")
                 }
                 if room.studyingCount > 0 {
                     Label {
                         Text(verbatim: "\(room.studyingCount)")
+                            .rollingNumber(Double(room.studyingCount))
                     } icon: {
                         Image(systemName: "book")
                     }
@@ -289,6 +293,7 @@ struct JoinRoomSheet: View {
                         .frame(maxWidth: .infinity)
                 }
             }
+            .smoothChanges(of: [summary == nil, problem == nil])
             .navigationTitle("Join Room")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -381,6 +386,8 @@ struct RoomView: View {
                         }
                     }
                 }
+                .smoothChanges(of: room)
+                .smoothChanges(of: period)
                 .navigationTitle(room.name)
                 .toolbar {
                     OfflineToolbarItem()
@@ -400,6 +407,7 @@ struct RoomView: View {
                 ContentUnavailableView("Room Not Found", systemImage: "door.left.hand.closed")
             }
         }
+        .smoothChanges(of: room == nil)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await roomStore.reload(roomID) }
         .task {

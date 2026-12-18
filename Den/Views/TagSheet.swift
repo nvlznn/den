@@ -43,6 +43,7 @@ struct TagSheet: View {
                     }
                 }
             }
+            .smoothChanges(of: tags.map(ShownTag.init))
             .navigationTitle("Tags")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

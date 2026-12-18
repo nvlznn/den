@@ -9,19 +9,34 @@ struct SocialListContent<Content: View>: View {
     let load: () async -> Void
     @ViewBuilder let content: () -> Content
 
-    var body: some View {
+    private enum Stage { case spinner, noAccount, unableToLoad, needsProfile, content }
+
+    private var stage: Stage {
         switch social.phase {
-        case .unknown, .loading: spinner
-        case .noAccount: placeholder(ContentUnavailableView("Sign In to iCloud", systemImage: "icloud.slash"))
-        case .failed: unableToLoad
-        case .needsProfile: ProfileSetupView()
+        case .unknown, .loading: .spinner
+        case .noAccount: .noAccount
+        case .failed: .unableToLoad
+        case .needsProfile: .needsProfile
         case .ready:
             switch firstLoad {
-            case .loading where isEmpty: spinner
-            case .failed where isEmpty: unableToLoad
-            default: content()
+            case .loading where isEmpty: .spinner
+            case .failed where isEmpty: .unableToLoad
+            default: .content
             }
         }
+    }
+
+    var body: some View {
+        Group {
+            switch stage {
+            case .spinner: spinner
+            case .noAccount: placeholder(ContentUnavailableView("Sign In to iCloud", systemImage: "icloud.slash"))
+            case .unableToLoad: unableToLoad
+            case .needsProfile: ProfileSetupView()
+            case .content: content()
+            }
+        }
+        .smoothChanges(of: stage)
     }
 
     private var spinner: some View { placeholder(ProgressView()) }

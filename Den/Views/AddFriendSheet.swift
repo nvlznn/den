@@ -42,6 +42,9 @@ struct AddFriendSheet: View {
                     }
                 }
             }
+            .smoothChanges(of: result)
+            .smoothChanges(of: problem == nil)
+            .smoothChanges(of: isSearching)
             .navigationTitle("Add Friend")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -84,25 +87,31 @@ struct FriendActionButton: View {
     @State private var isSending = false
     @State private var error: String?
 
+    private var isFriend: Bool { social.friends.contains { $0.id == person.id } }
+    private var isRequested: Bool { social.outgoing.contains(person.id) }
+
     var body: some View {
-        if social.friends.contains(where: { $0.id == person.id }) {
-            Text("Friends")
-                .foregroundStyle(.secondary)
-        } else if social.outgoing.contains(person.id) {
-            Text("Requested")
-                .foregroundStyle(.secondary)
-        } else {
-            let isRequest = social.requests.contains { $0.id == person.id }
-            Button(isRequest ? "Accept" : "Add") {
-                isSending = true
-                Task {
-                    if await !social.sendRequest(to: person.id) { error = .couldntSave }
-                    isSending = false
+        Group {
+            if isFriend {
+                Text("Friends")
+                    .foregroundStyle(.secondary)
+            } else if isRequested {
+                Text("Requested")
+                    .foregroundStyle(.secondary)
+            } else {
+                let isRequest = social.requests.contains { $0.id == person.id }
+                Button(isRequest ? "Accept" : "Add") {
+                    isSending = true
+                    Task {
+                        if await !social.sendRequest(to: person.id) { error = .couldntSave }
+                        isSending = false
+                    }
                 }
+                .buttonStyle(.borderedProminent)
+                .disabled(isSending)
+                .errorAlert($error)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(isSending)
-            .errorAlert($error)
         }
+        .smoothChanges(of: [isFriend, isRequested])
     }
 }

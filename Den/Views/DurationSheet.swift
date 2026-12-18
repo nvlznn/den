@@ -19,6 +19,7 @@ struct DurationSheet: View {
     var body: some View {
         NavigationStack {
             Picker("Focus Duration", selection: $draft) {
+                // 固定清單：時長的選項不會變。
                 ForEach(TimerMode.focusMinuteChoices, id: \.self) { choice in
                     Text(Self.wheelLabel(choice))
                         .tag(choice)

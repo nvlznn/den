@@ -53,6 +53,8 @@ struct RecordsView: View {
                     }
                 }
             }
+            .smoothChanges(of: range)
+            .smoothChanges(of: sessions.map(ShownRecord.init))
             .navigationTitle("Records")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -115,6 +117,21 @@ struct RecordsView: View {
         .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
         .padding(.vertical, 4)
+    }
+}
+
+/// 資料庫的物件只比是不是同一筆，畫面上看得到的內容要另外列出來，編輯過才會有動畫。
+private struct ShownRecord: Equatable {
+    let id: PersistentIdentifier
+    let startedAt: Date
+    let duration: TimeInterval
+    let tagName: String
+
+    init(_ session: FocusSession) {
+        id = session.persistentModelID
+        startedAt = session.startedAt
+        duration = session.duration
+        tagName = session.displayTagName
     }
 }
 
