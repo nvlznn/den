@@ -76,14 +76,16 @@ check_screens_are_opened() {
   [ -z "$missing" ] || fail "Open these screens in DenTests/ScreensOpenTests.swift:$missing"
 }
 
-# 有清單（ForEach、List(資料)）的畫面，內容變動時要平順：用 smoothChanges（Den/Views/SmoothChanges.swift）。
-# 內容永遠不會變的清單，在它上面寫「// 固定清單：原因」。只能逐檔檢查：同一個檔案裡有好幾個清單時，每個都要自己看過。
+# 有清單（ForEach、List(資料)）的畫面要決定內容變動時怎麼換：平順用 smoothChanges，直接換用 instantChanges
+# （都在 Den/Views/SmoothChanges.swift）。資料是型別上的常數（Type.x、Self.x）的清單不會變，不用選。
+# 只能逐檔檢查：同一個檔案裡有好幾個清單時，每個都要自己看過。
 check_smooth_changes() {
   local file missing=
   for file in $(grep -rlE 'ForEach\(|List\(([^)]|$)' Den/Views Den/Pet --include='*.swift'); do
-    grep -q 'smoothChanges(' "$file" || grep -q '// 固定清單：' "$file" || missing="$missing $file"
+    grep -qE '(smoothChanges|instantChanges)\(' "$file" && continue
+    grep -E 'ForEach\(|List\(([^)]|$)' "$file" | grep -qvE '(ForEach|List)\((Self|[A-Z][A-Za-z0-9]*)\.' && missing="$missing $file"
   done
-  [ -z "$missing" ] || fail "Lists must change smoothly: add .smoothChanges(of:) (see Den/Views/SmoothChanges.swift), or write // 固定清單：<why it never changes> in:$missing"
+  [ -z "$missing" ] || fail "Lists must choose how they change: add .smoothChanges(of:) or .instantChanges() (see Den/Views/SmoothChanges.swift) in:$missing"
 }
 
 # 最新版 iOS 上的 iPhone。真 StoreKit 的測試只在 iOS 27 以上跑（iOS 26.3–26.5 的 SKTestSession 壞了，FB22237318）。

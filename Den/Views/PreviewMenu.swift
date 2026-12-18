@@ -22,7 +22,6 @@ struct PreviewMenu: View {
     @Environment(RoomStore.self) private var roomStore
 
     var body: some View {
-        // 固定清單：開發用的情境選單不會變。
         List(Scenario.allCases) { scenario in
             Button(scenario.rawValue) { self.scenario = scenario }
         }

@@ -57,22 +57,12 @@ struct StatisticsView: View {
                     .padding(.vertical, 8)
                 }
 
-                Section {
+                Section("Overview") {
                     LabeledContent("Sessions") {
                         Text(verbatim: "\(stats.totalSessions)")
-                            .rollingNumber(Double(stats.totalSessions))
                     }
                     LabeledContent("Time") {
                         Text(DurationText.hoursAndMinutes(stats.totalDuration))
-                            .rollingNumber(stats.totalDuration)
-                    }
-                } header: {
-                    HStack {
-                        Text("Overview")
-                        Spacer()
-                        if range.isToday(now: now) {
-                            ShareCardButton { todayCard(stats: stats) }
-                        }
                     }
                 }
 
@@ -102,11 +92,14 @@ struct StatisticsView: View {
                     }
                 }
             }
-            .smoothChanges(of: range)
-            .smoothChanges(of: page)
-            .smoothChanges(of: items)
+            .instantChanges()
             .navigationTitle("Statistics")
             .toolbar {
+                if !range.isCurrent(now: now) {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Today") { select(period: range.period, containing: now) }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
                         RecordsView()
@@ -115,16 +108,20 @@ struct StatisticsView: View {
                     }
                     .accessibilityLabel("Records")
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareCardButton { shareCard(stats: stats, now: now) }
+                }
             }
         }
     }
 
-    /// 今天的分享圖片：目前選的角色（還沒孵就是蛋）。
-    private func todayCard(stats: FocusStats) -> ShareCard {
+    /// 正在看的期間的分享圖片：目前選的角色（還沒孵就是蛋）。
+    private func shareCard(stats: FocusStats, now: Date) -> ShareCard {
         let collection = libraries.first?.collection
         let character = PetSprites.character(id: collection?.displayID(for: characterID) ?? "egg")
-        return .today(duration: stats.totalDuration, sessions: stats.totalSessions, character: character,
-                      characterName: collection?.name(for: characterID) ?? character.name, date: range.interval.start)
+        return .focus(duration: stats.totalDuration, sessions: stats.totalSessions, character: character,
+                      characterName: collection?.name(for: characterID) ?? character.name,
+                      range: range, isCurrent: range.isCurrent(now: now))
     }
 
     /// 換單位時停在包含「現在看的這段期間開頭」的那一格；看的是本期就留在今天。
@@ -133,10 +130,13 @@ struct StatisticsView: View {
             range.period
         } set: { newPeriod in
             let now = boundary.shift(.now)
-            let anchor = range.contains(now) ? now : range.interval.start
-            range = StatsRange(period: newPeriod, containing: anchor)
-            page = StatsPage(period: newPeriod, containing: anchor)
+            select(period: newPeriod, containing: range.contains(now) ? now : range.interval.start)
         }
+    }
+
+    private func select(period: StatsPeriod, containing date: Date) {
+        range = StatsRange(period: period, containing: date)
+        page = StatsPage(period: period, containing: date)
     }
 
     /// 換頁後選那一頁已經過的最後一格（看的是本期就是今天、這週、這個月）。

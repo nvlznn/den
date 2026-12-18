@@ -14,7 +14,7 @@ struct OnboardingGuideView: View {
     @State private var canAdvance = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let titles = [String(localized: "Focus together"), String(localized: "Surprise inside!"), String(localized: "Start collecting your friends!")]
+    private static let titles = [String(localized: "Focus together"), String(localized: "Surprise inside!"), String(localized: "Start collecting your friends!")]
     private let captions = [
         String(localized: "Study with your little friend."),
         String(localized: "Focus for 5 hours to hatch a new friend."),
@@ -53,7 +53,7 @@ struct OnboardingGuideView: View {
             // 不能滑動換頁：每頁的動畫要播完才能往下。
             ScrollView {
                 VStack(spacing: 12) {
-                    Text(titles[step])
+                    Text(Self.titles[step])
                         .font(.title2.bold())
                     Text(captions[step])
                         .font(.body)
@@ -69,18 +69,17 @@ struct OnboardingGuideView: View {
             .scrollBounceBehavior(.basedOnSize)
 
             HStack(spacing: 8) {
-                // 固定清單：導覽的頁數和插圖都是固定的，換頁的動畫在下面另外做。
-                ForEach(0..<titles.count, id: \.self) { page in
+                ForEach(Self.titles.indices, id: \.self) { page in
                     Capsule()
                         .fill(page == step ? Color.accentColor : Color.secondary.opacity(0.25))
                         .frame(width: page == step ? 20 : 6, height: 6)
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Step \(step + 1) of \(titles.count)")
+            .accessibilityLabel("Step \(step + 1) of \(Self.titles.count)")
 
             Button {
-                if step == titles.count - 1 {
+                if step == Self.titles.count - 1 {
                     showsWelcome = true
                 } else {
                     withAnimation(reduceMotion ? nil : .easeInOut) { step += 1 }
@@ -218,7 +217,7 @@ private struct WelcomeView: View {
         TimelineView(.animation(paused: reduceMotion)) { context in
             let time = context.date.timeIntervalSinceReferenceDate
             VStack(spacing: 12) {
-                ForEach(rows, id: \.self) { row in
+                ForEach(Self.crowd[rows].indices, id: \.self) { row in
                     HStack(spacing: 12) {
                         ForEach(Self.crowd[row].indices, id: \.self) { column in
                             let index = row * 4 + column

@@ -27,7 +27,6 @@ struct SettingsView: View {
                         Text("Liquid Glass").tag(LiveActivityAppearance.glass)
                     }
                     Picker("Day Ends", selection: $dayStartHour) {
-                        // 固定清單：一天的 24 個小時。
                         ForEach(DayBoundary.hours, id: \.self) { hour in
                             Text(verbatim: "\(hour):00").tag(hour)
                         }

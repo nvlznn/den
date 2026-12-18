@@ -44,9 +44,9 @@ struct StatsRange: Hashable, Sendable {
         interval.start <= date && date < interval.end
     }
 
-    /// 選的正好是今天這一天（週、月不算）。
-    func isToday(now: Date, calendar: Calendar = .current) -> Bool {
-        self == StatsRange(period: .day, containing: now, calendar: calendar)
+    /// 選的是本期：今天、這週或這個月。
+    func isCurrent(now: Date, calendar: Calendar = .current) -> Bool {
+        self == StatsRange(period: period, containing: now, calendar: calendar)
     }
 }
 

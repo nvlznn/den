@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// 分享出去的 9:16 圖片：今天的專注、孵化、升級。
+/// 分享出去的 9:16 圖片：一天、一週或一個月的專注，孵化，升級。
 enum ShareCard: Equatable {
-    case today(duration: TimeInterval, sessions: Int, character: PetCharacter, characterName: String, date: Date)
+    case focus(duration: TimeInterval, sessions: Int, character: PetCharacter, characterName: String, range: StatsRange, isCurrent: Bool)
     case hatch(character: PetCharacter, name: String, date: Date)
     case levelUp(level: Int, character: PetCharacter, totalFocus: TimeInterval, date: Date)
 
@@ -73,8 +73,11 @@ struct ShareCardImage: View {
             }
             .padding(.top, textTop)
             .padding(.horizontal, 20)
-            Text(RecordFormat.day(content.date))
+            Text(content.footer)
                 .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 20)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, 24)
         }
@@ -86,34 +89,42 @@ struct ShareCardImage: View {
         .background(Self.surround)
     }
 
-    /// 三種卡片共用同一個版面，只有文字不同。
-    private struct Content {
+    /// 每種卡片共用同一個版面，只有文字不同。
+    struct Content {
         let character: PetCharacter
         let label: String?
         let headline: String
         let detail: String
-        let date: Date
+        let footer: String
 
         init(_ card: ShareCard) {
             switch card {
-            case let .today(duration, sessions, character, characterName, date):
+            case let .focus(duration, sessions, character, characterName, range, isCurrent):
                 self.character = character
-                label = String(localized: "Today")
+                label = isCurrent ? Self.currentLabel(range.period) : StatsFormat.title(range.period)
                 headline = DurationText.hoursAndMinutes(duration)
                 detail = "\(RecordFormat.sessions(sessions)) · \(characterName)"
-                self.date = date
+                footer = StatsFormat.rangeTitle(range)
             case let .hatch(character, name, date):
                 self.character = character
                 label = nil
                 headline = String(localized: "Hatched!")
                 detail = name
-                self.date = date
+                footer = RecordFormat.day(date)
             case let .levelUp(level, character, totalFocus, date):
                 self.character = character
                 label = String(localized: "Level Up")
                 headline = Level.label(level)
                 detail = String(localized: "\(DurationText.hoursAndMinutes(totalFocus)) in total")
-                self.date = date
+                footer = RecordFormat.day(date)
+            }
+        }
+
+        private static func currentLabel(_ period: StatsPeriod) -> String {
+            switch period {
+            case .day: String(localized: "Today")
+            case .week: String(localized: "This Week")
+            case .month: String(localized: "This Month")
             }
         }
     }

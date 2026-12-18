@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// 畫面上每個會變的地方（清單增刪、區塊出現消失、數字改變）都用同一種動畫。
+/// 畫面上每個會變的地方（清單增刪、區塊出現消失、數字改變）都用同一種動畫，或用 instantChanges 直接換。
 /// 開了「減少動態效果」改成短而緩的動畫、不彈跳，數字不滾、只淡入淡出。
-/// （清單列的位置移動是系統做的，沒辦法換成純淡入淡出。）scripts/check 會檢查有清單的畫面都用到。
+/// （清單列的位置移動是系統做的，沒辦法換成純淡入淡出。）scripts/check 會檢查有清單的畫面都用到其中一種。
 private struct SmoothChanges<Value: Equatable>: ViewModifier {
     let value: Value
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -38,6 +38,11 @@ extension View {
     /// `value` 一變，這個畫面裡跟著變的東西都平順地過去。
     func smoothChanges<Value: Equatable>(of value: Value) -> some View {
         modifier(SmoothChanges(value: value))
+    }
+
+    /// 這個畫面裡的東西改變時直接換過去，跟系統一樣不做動畫。
+    func instantChanges() -> some View {
+        transaction { $0.animation = nil }
     }
 
     /// 數字改變時一位一位滾過去。
