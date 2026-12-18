@@ -11,14 +11,20 @@ struct StatisticsFlowTests {
         try await app.fill()
         try await app.show(StatisticsView()) { window in
             let screen = ScreenDriver(window)
-            for period in ["Day", "Week", "Month"] {
+            for (period, summary) in [("Week", "Weekly Focus Days"), ("Month", "Monthly Summary"), ("Day", nil)] {
                 try await screen.press(period)
-                _ = try await screen.wait(for: "sharing the \(period)") { screen.isShowing("Share") ? true : nil }
+                _ = try await screen.wait(for: "the \(period) view") {
+                    let shown = ["Weekly Focus Days", "Monthly Summary"].filter(screen.isShowing)
+                    return shown == [summary].compactMap { $0 } ? true : nil
+                }
+                #expect(screen.isShowing("Share"))
                 #expect(!screen.isShowing("Today"))
             }
             try await screen.press("Previous")
+            _ = try await screen.wait(for: "the Today button") { screen.isShowing("Today") ? true : nil }
+            try window.saveScreenshot(named: "statistics-past")
             try await screen.press("Today")
-            _ = try await screen.wait(for: "back to this month") { screen.isShowing("Today") ? nil : true }
+            _ = try await screen.wait(for: "back to today") { screen.isShowing("Today") ? nil : true }
             try await screen.press("Previous")
             try await screen.press("Share")
             try await screen.waitForPresented(UIActivityViewController.self)
