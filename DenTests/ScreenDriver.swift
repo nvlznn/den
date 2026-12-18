@@ -23,7 +23,12 @@ struct ScreenDriver {
         let button = try await wait(for: "button “\(label)”") {
             elements(in: top.view).last { $0.accessibilityLabel == label && $0.accessibilityTraits.contains(.button) && !$0.accessibilityTraits.contains(.notEnabled) }
         }
-        if let control = button as? UIControl {
+        if let picker = segmentedControl(around: button),
+           let index = (0..<picker.numberOfSegments).first(where: { picker.titleForSegment(at: $0) == label }) {
+            // 分段選單的選項：iOS 26 的 accessibilityActivate 選不了，照 UIKit 自己的方式選。
+            picker.selectedSegmentIndex = index
+            picker.sendActions(for: .valueChanged)
+        } else if let control = button as? UIControl {
             // 導覽列的按鈕是 UIKit 的。
             control.sendActions(for: [.touchUpInside, .primaryActionTriggered])
         } else {
@@ -112,6 +117,15 @@ struct ScreenDriver {
             try await Task.sleep(for: .milliseconds(50))
         }
         throw Missing(description: "No \(what). On screen: \(Set(elements(in: top.view).compactMap(\.accessibilityLabel)).sorted())")
+    }
+
+    private func segmentedControl(around element: NSObject) -> UISegmentedControl? {
+        var view = element as? UIView
+        while let current = view {
+            if let picker = current as? UISegmentedControl { return picker }
+            view = current.superview
+        }
+        return nil
     }
 
     private var top: UIViewController {
