@@ -4,6 +4,15 @@ import Testing
 @testable import Den
 
 struct CharacterCollectionTests {
+    /// 打的名字整理成暱稱：去頭尾空白、最多 maxNameLength 字；空白或跟原名一樣就用原名（nil）。
+    @Test func nicknameFromTypedName() {
+        let long = String(repeating: "a", count: CharacterCollection.maxNameLength + 5)
+        #expect(CharacterCollection.nickname(from: "  Pal \n", for: "mochi") == "Pal")
+        #expect(CharacterCollection.nickname(from: long, for: "mochi")?.count == CharacterCollection.maxNameLength)
+        #expect(CharacterCollection.nickname(from: "   ", for: "mochi") == nil)
+        #expect(CharacterCollection.nickname(from: PetSprites.character(id: "mochi").name, for: "mochi") == nil)
+    }
+
     let ids = ["fangfang", "doudou", "mochi", "drop", "cloud", "orb"]
 
     @Test func firstLaunchWaitsForAnExplicitColorChoice() {
