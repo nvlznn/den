@@ -69,28 +69,7 @@ struct LCDScreenView: View {
             }
         }
 
-        // 方塊之間留縫，看起來才像點陣；沒亮的格子也畫出來，是 LCD 質感的關鍵。
-        let originY = (size.height - CGFloat(rows) * cell) / 2
-        let gap = max(0.5, cell * 0.1)
-        var lit = Path()
-        var unlit = Path()
-        for row in 0..<rows {
-            for column in 0..<columns {
-                let rect = CGRect(
-                    x: CGFloat(column) * cell,
-                    y: originY + CGFloat(row) * cell,
-                    width: cell - gap,
-                    height: cell - gap
-                )
-                if grid[column, row] {
-                    lit.addRect(rect)
-                } else {
-                    unlit.addRect(rect)
-                }
-            }
-        }
-        graphics.fill(unlit, with: .color(LCDPalette.pixelOff))
-        graphics.fill(lit, with: .color(LCDPalette.pixelOn))
+        grid.fill(graphics, cell: cell, originY: (size.height - CGFloat(rows) * cell) / 2)
     }
 
     /// 升級後經過的秒數；不在升級動畫期間就是 nil。
@@ -197,6 +176,30 @@ struct PixelGrid {
         var result: [PixelPoint] = []
         for y in 0..<height { for x in 0..<width where !outside.contains(key(x, y)) { result.append(PixelPoint(x: x, y: y)) } }
         return result
+    }
+
+    /// 方塊之間留縫，看起來才像點陣；沒亮的格子也畫出來，是 LCD 質感的關鍵。
+    func fill(_ graphics: GraphicsContext, cell: CGFloat, originY: CGFloat = 0) {
+        let gap = max(0.5, cell * 0.1)
+        var lit = Path()
+        var unlit = Path()
+        for row in 0..<rows {
+            for column in 0..<columns {
+                let rect = CGRect(
+                    x: CGFloat(column) * cell,
+                    y: originY + CGFloat(row) * cell,
+                    width: cell - gap,
+                    height: cell - gap
+                )
+                if self[column, row] {
+                    lit.addRect(rect)
+                } else {
+                    unlit.addRect(rect)
+                }
+            }
+        }
+        graphics.fill(unlit, with: .color(LCDPalette.pixelOff))
+        graphics.fill(lit, with: .color(LCDPalette.pixelOn))
     }
 
     /// 把像素圖蓋上去；超出螢幕的部分直接裁掉。

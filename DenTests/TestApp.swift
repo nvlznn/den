@@ -74,15 +74,21 @@ final class TestApp {
     }
 }
 
-extension UIWindow {
-    /// `scripts/check` 給了資料夾就把畫面存成 PNG（`DEN_SCREENSHOTS`），沒給就不存。
+extension UIImage {
+    /// `scripts/check` 給了資料夾就存成 PNG（`DEN_SCREENSHOTS`），沒給就不存。
     func saveScreenshot(named name: String) throws {
         guard let folder = ProcessInfo.processInfo.environment["DEN_SCREENSHOTS"] else { return }
-        let image = UIGraphicsImageRenderer(bounds: bounds).image { _ in
+        guard let png = pngData() else { throw CocoaError(.fileWriteUnknown) }
+        try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
+    }
+}
+
+extension UIWindow {
+    func saveScreenshot(named name: String) throws {
+        try UIGraphicsImageRenderer(bounds: bounds).image { _ in
             drawHierarchy(in: bounds, afterScreenUpdates: true)
         }
-        guard let png = image.pngData() else { throw CocoaError(.fileWriteUnknown) }
-        try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
+        .saveScreenshot(named: name)
     }
 
     /// 畫面上有幾種顏色（縮小後算）。只有一種就是什麼都沒畫出來。

@@ -102,7 +102,7 @@ struct SaveFailureTests {
     @Test func namingKeepsTheCelebrationOpen() throws {
         let controller = FocusController(timer: FocusTimer(defaults: defaults), presence: FakeTimerPresence(),
                                          otherDevices: FakeOtherDevices(), defaults: defaults)
-        let hatched = Celebration(characterID: characterID, duration: 1800, levelBefore: 0, levelAfter: 1, characterName: "Mochi", didHatch: true)
+        let hatched = Celebration(characterID: characterID, duration: 1800, levelBefore: 0, levelAfter: 1, characterName: "Mochi", totalFocus: Level.secondsPerLevel, didHatch: true)
         controller.celebration = hatched
         #expect(throws: (any Error).self) { try controller.finishCelebration(naming: "Pal", context: context) }
         #expect(controller.celebration != nil && controller.pendingReview == nil)

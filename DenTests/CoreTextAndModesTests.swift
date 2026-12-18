@@ -59,17 +59,17 @@ struct TimerModeTests {
 
 struct CelebrationTests {
     @Test func levelUpIsDetected() {
-        let up = Celebration(characterID: "mochi", duration: 3600, levelBefore: 2, levelAfter: 3, characterName: "Mochi")
+        let up = Celebration(characterID: "mochi", duration: 3600, levelBefore: 2, levelAfter: 3, characterName: "Mochi", totalFocus: 3 * Level.secondsPerLevel)
         #expect(up.didLevelUp)
         #expect(up.message.contains("3"))
-        let same = Celebration(characterID: "mochi", duration: 60, levelBefore: 2, levelAfter: 2, characterName: "Mochi")
+        let same = Celebration(characterID: "mochi", duration: 60, levelBefore: 2, levelAfter: 2, characterName: "Mochi", totalFocus: 2 * Level.secondsPerLevel)
         #expect(!same.didLevelUp)
         #expect(!same.message.isEmpty)
     }
 
     @Test func hatchMessageWinsOverLevelUp() {
-        let hatch = Celebration(characterID: "mochi", duration: 3600, levelBefore: 0, levelAfter: 1, characterName: "Mochi", didHatch: true)
-        let plainLevelUp = Celebration(characterID: "mochi", duration: 3600, levelBefore: 0, levelAfter: 1, characterName: "Mochi")
+        let hatch = Celebration(characterID: "mochi", duration: 3600, levelBefore: 0, levelAfter: 1, characterName: "Mochi", totalFocus: Level.secondsPerLevel, didHatch: true)
+        let plainLevelUp = Celebration(characterID: "mochi", duration: 3600, levelBefore: 0, levelAfter: 1, characterName: "Mochi", totalFocus: Level.secondsPerLevel)
         #expect(hatch.didHatch)
         #expect(hatch.message != plainLevelUp.message)
     }

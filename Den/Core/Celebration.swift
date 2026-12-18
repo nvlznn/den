@@ -7,6 +7,9 @@ struct Celebration: Identifiable, Equatable, Sendable {
     let duration: TimeInterval
     let levelBefore: Int
     let levelAfter: Int
+    let characterName: String
+    /// 這次存完之後的總專注時間，升級的分享圖片要用。
+    let totalFocus: TimeInterval
     let message: String
     var didHatch: Bool = false
 
@@ -21,8 +24,11 @@ struct Celebration: Identifiable, Equatable, Sendable {
         String(localized: "Yay! One more step forward!"),
     ]
 
-    init(characterID: String, duration: TimeInterval, levelBefore: Int, levelAfter: Int, characterName: String, didHatch: Bool = false) {
+    init(characterID: String, duration: TimeInterval, levelBefore: Int, levelAfter: Int, characterName: String,
+         totalFocus: TimeInterval, didHatch: Bool = false) {
         self.characterID = characterID
+        self.characterName = characterName
+        self.totalFocus = totalFocus
         self.duration = duration
         self.levelBefore = levelBefore
         self.levelAfter = levelAfter

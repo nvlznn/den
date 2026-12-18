@@ -5,6 +5,8 @@ import SwiftUI
 /// 「Statistics」分頁：日、週、月的專注數據。上方的熱力圖選期間，下面跟著那段期間。
 struct StatisticsView: View {
     @Query private var sessions: [FocusSession]
+    @Query(sort: [SortDescriptor(\CharacterLibrary.createdAt), SortDescriptor(\CharacterLibrary.id)]) private var libraries: [CharacterLibrary]
+    @AppStorage("characterID") private var characterID = PetSprites.defaultCharacterID
 
     @AppStorage(DayBoundary.key, store: DayBoundary.store) private var dayStartHour = DayBoundary.defaultHour
     @State private var range = StatsRange(period: .day, containing: DayBoundary.current.shift(.now))
@@ -55,7 +57,7 @@ struct StatisticsView: View {
                     .padding(.vertical, 8)
                 }
 
-                Section("Overview") {
+                Section {
                     LabeledContent("Sessions") {
                         Text(verbatim: "\(stats.totalSessions)")
                             .rollingNumber(Double(stats.totalSessions))
@@ -63,6 +65,14 @@ struct StatisticsView: View {
                     LabeledContent("Time") {
                         Text(DurationText.hoursAndMinutes(stats.totalDuration))
                             .rollingNumber(stats.totalDuration)
+                    }
+                } header: {
+                    HStack {
+                        Text("Overview")
+                        Spacer()
+                        if range.isToday(now: now) {
+                            ShareCardButton { todayCard(stats: stats) }
+                        }
                     }
                 }
 
@@ -107,6 +117,14 @@ struct StatisticsView: View {
                 }
             }
         }
+    }
+
+    /// 今天的分享圖片：目前選的角色（還沒孵就是蛋）。
+    private func todayCard(stats: FocusStats) -> ShareCard {
+        let collection = libraries.first?.collection
+        let character = PetSprites.character(id: collection?.displayID(for: characterID) ?? "egg")
+        return .today(duration: stats.totalDuration, sessions: stats.totalSessions, character: character,
+                      characterName: collection?.name(for: characterID) ?? character.name, date: range.interval.start)
     }
 
     /// 換單位時停在包含「現在看的這段期間開頭」的那一格；看的是本期就留在今天。

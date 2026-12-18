@@ -43,6 +43,11 @@ struct StatsRange: Hashable, Sendable {
     func contains(_ date: Date) -> Bool {
         interval.start <= date && date < interval.end
     }
+
+    /// 選的正好是今天這一天（週、月不算）。
+    func isToday(now: Date, calendar: Calendar = .current) -> Bool {
+        self == StatsRange(period: .day, containing: now, calendar: calendar)
+    }
 }
 
 /// 統計頁上方熱力圖的一頁：Day 看一個月的每一天，Week 看三個月的每一週，Month 看一年的每個月。

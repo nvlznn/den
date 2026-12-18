@@ -125,7 +125,7 @@ struct SaveAlertTests {
     @Test func namingANewFriend() async throws {
         struct Full: Error {}
         var isClosed = false
-        let hatched = Celebration(characterID: "raymii", duration: 1800, levelBefore: 0, levelAfter: 1, characterName: "Raymii", didHatch: true)
+        let hatched = Celebration(characterID: "raymii", duration: 1800, levelBefore: 0, levelAfter: 1, characterName: "Raymii", totalFocus: Level.secondsPerLevel, didHatch: true)
         try await TestApp().show(CelebrationView(celebration: hatched) { name in
             if name != nil { throw Full() }
             isClosed = true

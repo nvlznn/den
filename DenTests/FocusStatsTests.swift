@@ -29,6 +29,15 @@ struct FocusStatsTests {
         ]
     }
 
+    /// Statistics 只有選今天時才能分享。
+    @Test func onlyTodaysDayRangeIsToday() {
+        let now = date(10, 6, 15)
+        #expect(StatsRange(period: .day, containing: now, calendar: calendar).isToday(now: now, calendar: calendar))
+        #expect(!StatsRange(period: .day, containing: date(10, 5, 15), calendar: calendar).isToday(now: now, calendar: calendar))
+        #expect(!StatsRange(period: .week, containing: now, calendar: calendar).isToday(now: now, calendar: calendar))
+        #expect(!StatsRange(period: .month, containing: now, calendar: calendar).isToday(now: now, calendar: calendar))
+    }
+
     @Test func weekOverviewAndFocusDays() {
         let range = StatsRange(period: .week, containing: date(10, 6, 12), calendar: calendar)
         let stats = FocusStats(items: weekItems, range: range, now: date(10, 6, 20), calendar: calendar)

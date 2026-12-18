@@ -171,6 +171,8 @@ struct FocusControllerTests {
         #expect(celebration.didHatch)
         #expect(celebration.levelBefore == 0 && celebration.levelAfter == 1)
         #expect(celebration.characterID == characterID)
+        // 升級的分享圖片寫的總時間：之前的 4 小時 50 分加這次 20 分。
+        #expect(celebration.totalFocus == Level.secondsPerLevel + 600)
         #expect(library.collection.displayID(for: characterID) == characterID)
 
         try controller.finishCelebration(naming: "Pal", context: context)

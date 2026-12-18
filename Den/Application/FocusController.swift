@@ -209,6 +209,7 @@ final class FocusController {
             levelBefore: before.number,
             levelAfter: after.number,
             characterName: name,
+            totalFocus: after.totalSeconds,
             didHatch: didHatch
         )
     }

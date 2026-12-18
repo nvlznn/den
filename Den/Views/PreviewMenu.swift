@@ -40,17 +40,17 @@ struct PreviewMenu: View {
             FirstLaunchPreview(onClose: close)
         case .hatch:
             // 跟真的孵化一樣，關掉之後會跳評分視窗（開發版不看「只問一次」）。
-            CelebrationView(celebration: Celebration(characterID: "raymii", duration: 1800, levelBefore: 0, levelAfter: 1, characterName: "Raymii", didHatch: true)) { _ in
+            CelebrationView(celebration: Celebration(characterID: "raymii", duration: 1800, levelBefore: 0, levelAfter: 1, characterName: "Raymii", totalFocus: Level.secondsPerLevel, didHatch: true)) { _ in
                 close()
                 controller.pendingReview = .hatch
             }
         case .levelUp:
-            CelebrationView(celebration: Celebration(characterID: "pingu", duration: 2700, levelBefore: 2, levelAfter: 3, characterName: "Pingu")) { _ in
+            CelebrationView(celebration: Celebration(characterID: "pingu", duration: 2700, levelBefore: 2, levelAfter: 3, characterName: "Pingu", totalFocus: 3 * Level.secondsPerLevel)) { _ in
                 close()
                 controller.pendingReview = .levelUp
             }
         case .sessionDone:
-            CelebrationView(celebration: Celebration(characterID: "raymii", duration: 1500, levelBefore: 18, levelAfter: 18, characterName: "Raymii")) { _ in close() }
+            CelebrationView(celebration: Celebration(characterID: "raymii", duration: 1500, levelBefore: 18, levelAfter: 18, characterName: "Raymii", totalFocus: 18 * Level.secondsPerLevel)) { _ in close() }
         case .focusLevelUp:
             FocusLevelUpPreview(characterID: "fangfang", onClose: close)
         case .focusHatch:

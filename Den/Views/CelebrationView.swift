@@ -35,6 +35,15 @@ struct CelebrationView: View {
                 onPetTap: {}
             )
             .aspectRatio(1, contentMode: .fit)
+            .overlay(alignment: .topTrailing) {
+                if let shareCard = ShareCard(celebration: celebration, character: character,
+                                             day: DayBoundary.current.shift(appearedAt)) {
+                    ShareCardButton { shareCard }
+                        .font(.title3)
+                        .foregroundStyle(LCDPalette.pixelOn)
+                        .padding(6)
+                }
+            }
 
             Spacer(minLength: 0)
 
