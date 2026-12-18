@@ -28,7 +28,7 @@ struct ScreenDriver {
             // 分段選單的選項：iOS 26 的 accessibilityActivate 選不了，照 UIKit 自己的方式選。
             picker.selectedSegmentIndex = index
             picker.sendActions(for: .valueChanged)
-        } else if let control = button as? UIControl {
+        } else if let control = actionControl(around: button) {
             // 導覽列的按鈕是 UIKit 的。
             control.sendActions(for: [.touchUpInside, .primaryActionTriggered])
         } else {
@@ -117,6 +117,16 @@ struct ScreenDriver {
             try await Task.sleep(for: .milliseconds(50))
         }
         throw Missing(description: "No \(what). On screen: \(Set(elements(in: top.view).compactMap(\.accessibilityLabel)).sorted())")
+    }
+
+    /// 導覽列的按鈕在 Mac 上是兩層，接動作的是外層那個。
+    private func actionControl(around element: NSObject) -> UIControl? {
+        var view = element as? UIView
+        while let current = view {
+            if let control = current as? UIControl, !control.allTargets.isEmpty { return control }
+            view = current.superview
+        }
+        return nil
     }
 
     private func segmentedControl(around element: NSObject) -> UISegmentedControl? {
