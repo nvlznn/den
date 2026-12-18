@@ -25,16 +25,23 @@ set -m
 scripts/check-mac &
 mac=$!
 set +m
-trap 'kill -- -"$mac" 2>/dev/null || true' EXIT
+# CI 只在推到 ci/ 分支時跑（推送觸發的結果才算進 main 的必要檢查），用完就刪。
+ci_ref="ci/$branch"
+remove_ci_ref() {
+  if git ls-remote --exit-code origin "refs/heads/$ci_ref" > /dev/null; then git push -q origin --delete "$ci_ref"; fi
+}
+trap 'kill -- -"$mac" 2>/dev/null || true; remove_ci_ref || true' EXIT
 trap 'exit 130' INT TERM
 
-ci_runs() { gh run list --workflow CI --commit "$commit" --event workflow_dispatch --json databaseId -q '.[].databaseId'; }
+ci_runs() { gh run list --workflow CI --commit "$commit" --event push --json databaseId -q '.[].databaseId'; }
 
 github_ci() {
   local before run=
   # 只認這次觸發的那一輪，同一個 commit 以前跑過的不算。
   before=$(ci_runs) || return 1
-  gh workflow run CI --ref "$branch" || return 1
+  # 先刪掉上次留下的：推到已經指向同一個 commit 的分支不會觸發 CI。
+  remove_ci_ref || return 1
+  git push -q origin "$commit:refs/heads/$ci_ref" || return 1
   for _ in $(seq 30); do
     run=$(ci_runs | grep -vxF -e "$before" | head -1) || true
     [ -z "$run" ] || break

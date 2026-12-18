@@ -1,8 +1,10 @@
 name: CI
 
-# 只在合併前由 scripts/merge 觸發；平常推分支不跑，main 和 tag 指向的 commit 也都已經跑過。
+# 只在合併前由 scripts/merge 推到 ci/ 分支時跑；平常推分支不跑，main 和 tag 指向的 commit 也都已經跑過。
+# 不用手動觸發（workflow_dispatch）：那種結果 GitHub 不算進 main 的必要檢查。
 on:
-  workflow_dispatch:
+  push:
+    branches: ['ci/**']
 
 concurrency:
   group: ci-${{ github.ref }}
