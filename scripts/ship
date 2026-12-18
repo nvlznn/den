@@ -1,24 +1,42 @@
 #!/usr/bin/env bash
-# 推送目前的分支，跑 Mac 測試，再等 GitHub CI。三個都過才算交付。
+# 推送目前的分支，同時跑 Mac 測試和等 GitHub CI（一個在這台 Mac、一個在雲端，互不影響）。都過才算交付。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 git push -u origin HEAD
-scripts/check-mac
-
 commit=$(git rev-parse HEAD)
-run=
-for _ in $(seq 30); do
-  run=$(gh run list --workflow CI --commit "$commit" --limit 1 --json databaseId -q '.[].databaseId')
-  [ -z "$run" ] || break
-  sleep 2
-done
-if [ -z "$run" ]; then
-  echo "error: GitHub CI did not start for ${commit:0:7}" >&2
+
+# 自成一個行程群組，中途按 Ctrl-C 或失敗時整組（含 xcodebuild）一起關掉，不會之後才寫結果到 commit 上。
+set -m
+scripts/check-mac &
+mac=$!
+set +m
+trap 'kill -- -"$mac" 2>/dev/null || true' EXIT
+trap 'exit 130' INT TERM
+
+github_ci() {
+  local run=
+  for _ in $(seq 30); do
+    run=$(gh run list --workflow CI --commit "$commit" --limit 1 --json databaseId -q '.[].databaseId') || return 1
+    [ -z "$run" ] || break
+    sleep 2
+  done
+  if [ -z "$run" ]; then
+    echo "error: GitHub CI did not start for ${commit:0:7}" >&2
+    return 1
+  fi
+  gh run watch "$run" --exit-status --interval 15 > /dev/null || {
+    echo "error: GitHub CI failed: gh run view $run --log-failed" >&2
+    return 1
+  }
+}
+
+ci=passed
+github_ci || ci=failed
+mac_tests=passed
+wait "$mac" || mac_tests=failed
+if [ "$ci" != passed ] || [ "$mac_tests" != passed ]; then
+  echo "error: GitHub CI $ci, Mac tests $mac_tests (${commit:0:7})" >&2
   exit 1
 fi
-gh run watch "$run" --exit-status --interval 15 > /dev/null || {
-  echo "error: GitHub CI failed: gh run view $run --log-failed" >&2
-  exit 1
-}
 echo "Shipped ${commit:0:7}: Mac tests and GitHub CI passed"
