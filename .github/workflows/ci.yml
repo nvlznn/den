@@ -1,7 +1,7 @@
 name: CI
 
+# 只在合併前由 scripts/merge 觸發；平常推分支不跑，main 和 tag 指向的 commit 也都已經跑過。
 on:
-  push:
   workflow_dispatch:
 
 concurrency:

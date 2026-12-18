@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# 把目前的分支合併進 main：同時跑 GitHub CI（舊版 Xcode 的測試、上架版編譯）和 Mac 測試，
+# 三項都過才快轉 main，再刪掉這次合併進去的分支（本機和 GitHub）。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+fail() { echo "error: $*" >&2; exit 1; }
+
+branch=$(git branch --show-current)
+{ [ -n "$branch" ] && [ "$branch" != main ]; } || fail "run this on the branch to merge, not on main"
+# 和 check-mac 同一個條件：結果記在 commit 上，沒 commit 的東西不能混進去。
+[ -z "$(git status --porcelain --untracked-files=no)$(git status --porcelain Den DenTests DenLiveActivity)" ] ||
+  fail "commit first"
+git fetch -q origin main
+old_main=$(git rev-parse origin/main)
+commit=$(git rev-parse HEAD)
+[ "$commit" != "$old_main" ] || fail "$branch has nothing new for main"
+git merge-base --is-ancestor "$old_main" "$commit" || fail "$branch is not on top of origin/main; rebase it first"
+git merge-base --is-ancestor main "$commit" || fail "local main has commits that are not in $branch"
+# rebase 過的分支要覆蓋；遠端有我沒看過的 commit 時拒絕。
+git push -q -u --force-with-lease origin HEAD
+
+# 自成一個行程群組，中途按 Ctrl-C 或失敗時整組（含 xcodebuild）一起關掉，不會之後才寫結果到 commit 上。
+set -m
+scripts/check-mac &
+mac=$!
+set +m
+trap 'kill -- -"$mac" 2>/dev/null || true' EXIT
+trap 'exit 130' INT TERM
+
+ci_runs() { gh run list --workflow CI --commit "$commit" --event workflow_dispatch --json databaseId -q '.[].databaseId'; }
+
+github_ci() {
+  local before run=
+  # 只認這次觸發的那一輪，同一個 commit 以前跑過的不算。
+  before=$(ci_runs) || return 1
+  gh workflow run CI --ref "$branch" || return 1
+  for _ in $(seq 30); do
+    run=$(ci_runs | grep -vxF -e "$before" | head -1) || true
+    [ -z "$run" ] || break
+    sleep 2
+  done
+  if [ -z "$run" ]; then
+    echo "error: GitHub CI did not start for ${commit:0:7}" >&2
+    return 1
+  fi
+  gh run watch "$run" --exit-status --interval 15 > /dev/null || {
+    echo "error: GitHub CI failed: gh run view $run --log-failed" >&2
+    return 1
+  }
+}
+
+ci=passed
+github_ci || ci=failed
+mac_tests=passed
+wait "$mac" || mac_tests=failed
+[ "$ci" = passed ] && [ "$mac_tests" = passed ] ||
+  fail "GitHub CI $ci, Mac tests $mac_tests (${commit:0:7}); main is unchanged"
+
+git push -q origin "$commit:main"
+git checkout -q main
+git merge -q --ff-only "$commit"
+
+# 只刪這次合併進去的：分支的最後一個 commit 落在舊 main 和這次 commit 之間。
+# GitHub 上的同名分支只有在指向同一個 commit 時才刪，別台電腦推上去、還沒合併的不動。
+merged=$(git rev-list "$old_main..$commit")
+for b in $(git for-each-ref --format='%(refname:short)' refs/heads); do
+  [ "$b" != main ] || continue
+  tip=$(git rev-parse "$b")
+  grep -qxF "$tip" <<< "$merged" || continue
+  git branch -q -d "$b"
+  echo "Deleted merged branch $b"
+  remote=$(git ls-remote origin "refs/heads/$b" | cut -f1)
+  if [ "$remote" = "$tip" ]; then
+    git push -q origin --delete "$b"
+  elif [ -n "$remote" ]; then
+    echo "Kept origin/$b: it has commits that are not in main"
+  fi
+done
+git fetch -q --prune origin
+echo "Merged ${commit:0:7} into main: GitHub CI and Mac tests passed"
