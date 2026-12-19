@@ -1,27 +1,41 @@
 # App Store 截圖
 
-- `overview.png`：九張宣傳圖的總覽，僅供檢查。
-- `screenshots/`：正式尺寸 PNG，依檔名前綴 01–09 上傳至 App Store Connect 的 **App Screenshots** 欄位。
-- 每張 **1206 × 2622 px、RGB、不含 alpha**，符合 iPhone 6.1" / 6.3" 截圖尺寸。這組是靜態截圖，不是影片 App Preview。
-- 順序：選蛋 → 孵化 → 一起專注 → 讀書房間 → 專注時滑到房間 → 朋友 → 收集 17 隻 → 統計熱力圖 → Widgets。
-- 角色取自目前的 `Den/Pet/PetSprites.swift` 與 `Den/Pet/NewCharacters.swift`（11 隻新角色與新蛋來自 Figma 設計稿）。
+- `screenshots/`：上傳到 App Store Connect **App Screenshots** 的八張，依檔名 01–08 排序。每張 **1206 × 2622 px、RGB、不含 alpha**（iPhone 6.1" / 6.3"）。這組是靜態截圖，不是影片 App Preview。
+- `overview.png`：八張的總覽，僅供檢查，不上傳。
+- `character-fit.png`：每個放角色的位置都放進全部角色（可以放蛋的地方也放兩顆蛋），看有沒有跑版，不上傳。
+- 順序：一起專注 → 孵蛋 → 正計時或倒數 → 讀書房間 → 收集 17 隻 → 統計 → 分享 → Widgets。
 
-## 修改與重新產生
+## 重新產生
 
-`source/render.swift` 是排版原稿；`source/sprites.json` 是角色點陣的快照，其他 PNG 是 App 截圖。在專案根目錄執行：
+在專案根目錄執行：
 
 ```sh
 swift previews/app-store/source/render.swift
 ```
 
-僅上傳 `screenshots/` 中九張 PNG；不要上傳總覽或原稿。
+- `source/render.swift` 是排版原稿。放角色的位置都會用全部角色檢查：放不下、互相重疊、超出畫面、壓到標題，或文字太寬，就會停下來列出問題。
+- `source/sprites.json` 是角色點陣，由 `SpriteSnapshotsTests` 從 app 的角色產生，不要手改；改了角色就跑 `scripts/sprite-snapshots`。
+- 其他 PNG 是 app 截圖。
 
-## 重新拍 App 截圖
+## 重新拍 app 截圖
 
-Debug build 用 `-screenshotDemo` 啟動會進入示範模式（`Den/Core/ScreenshotDemo.swift`）：記憶體資料庫、不連 iCloud，有 70 天的示範紀錄、六個標籤、6 位朋友加 1 個邀請、8 人的示範房間「Finals Week」，正計時，不會跳通知或評分視窗。正式版不含這段程式。
+Debug build 用 `-screenshotDemo` 啟動會進入示範模式（`Den/ScreenshotDemo.swift`）：記憶體資料庫、不連 iCloud，有 70 天的示範紀錄、六個標籤、6 位朋友（沒有邀請，分頁上不會有紅色數字）、8 人的示範房間「Finals Week」，正計時，不會跳通知、評分視窗或紅點。正式版不含這段程式。再加 `-characterID <id>` 指定主角，每張的主角要輪流換，便便、兔子和 Pingu 一定要出現。
 
-1. 建一台沒登入 Apple 帳號的模擬器，設成深色模式，狀態列固定 9:41：
-   `xcrun simctl ui <UDID> appearance dark`、`xcrun simctl status_bar <UDID> override --time 9:41 --batteryState charged --batteryLevel 100`
-2. 安裝 Debug build，`xcrun simctl launch <UDID> dev.noky.den -screenshotDemo`。
-3. 依序截：Focus 首頁（`01-focus`）、按 Start 後（`02-focusing`）、在計時數字處往左滑（`05-room-focus`）、Settings → Preview → Session Done（`03-celebration`）、Rooms → Finals Week（`04-room`）、Friends（`06-friends`）、Statistics → Week（`07-stats-week`）。
-4. 存進 `source/`，執行上面的指令。
+1. 建一台沒登入 Apple 帳號的 iPhone Pro 模擬器（螢幕 1206 × 2622），淺色模式、英文、12 小時制，狀態列固定 9:41：
+   `xcrun simctl spawn <UDID> defaults write -g AppleLocale en_US`、`xcrun simctl spawn <UDID> defaults write -g AppleICUForce12HourTime -bool true`，重開模擬器後
+   `xcrun simctl ui <UDID> appearance light`、`xcrun simctl status_bar <UDID> override --time 9:41 --batteryState charged --batteryLevel 100`
+2. 安裝 Debug build，`xcrun simctl launch <UDID> dev.noky.den -screenshotDemo -characterID <id>`，用 `xcrun simctl io <UDID> screenshot` 截圖（不含動態島，`render.swift` 會自己畫）。
+3. 依序截，存進 `source/`：
+
+| 檔名 | 主角 | 畫面 |
+| --- | --- | --- |
+| `focus` | `pingu` | Focus 首頁 |
+| `focusing` | `poopy` | 按 Start 約 20 秒後 |
+| `room-focus` | `raymii` | 專注中在計時數字處往左滑（房間裡兔子、Pingu、便便同框） |
+| `characters` | `poopy` | 點 Character 那一列的右邊 |
+| `friends` | 任一 | Friends 分頁 |
+| `statistics` | 任一 | Statistics 分頁（Day） |
+| `share` | `pingu` | Statistics 右上角的分享 |
+| `hatch` | 任一 | Settings → Preview → Hatch（固定是兔子） |
+
+4. 執行上面的指令。

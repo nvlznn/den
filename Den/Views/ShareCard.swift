@@ -134,31 +134,30 @@ struct ShareCardImage: View {
 struct ShareCardButton<Label: View>: View {
     let card: () -> ShareCard
     @ViewBuilder let label: () -> Label
-    @State private var shared: SharedImage?
-    @State private var error: String?
+    @State private var shared: SharedCard?
 
     var body: some View {
         Button {
-            if let image = card().image() { shared = SharedImage(image: image) } else { error = .couldntShare }
+            shared = SharedCard(card: card())
         } label: {
             label()
         }
         .accessibilityLabel("Share")
         .appFullScreenCover(item: $shared) { shared in
-            SharePreviewView(image: shared.image)
+            SharePreviewView(card: shared.card)
         }
-        .errorAlert($error)
     }
 }
 
-private struct SharedImage: Identifiable {
+private struct SharedCard: Identifiable {
     let id = UUID()
-    let image: UIImage
+    let card: ShareCard
 }
 
 /// 分享圖片的整頁預覽，下面只有 Download（存進照片）。
+/// 預覽放卡片本身，大張的圖等按 Download 才畫：先畫圖會讓按下分享卡一下。
 struct SharePreviewView: View {
-    let image: UIImage
+    let card: ShareCard
     @Environment(PhotoExport.self) private var photos
     @Environment(\.dismiss) private var dismiss
     @State private var isSaving = false
@@ -167,34 +166,35 @@ struct SharePreviewView: View {
 
     var body: some View {
         NavigationStack {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityHidden(true)
-                .safeAreaInset(edge: .bottom) {
-                    Button(action: save) {
-                        Group {
-                            if isSaved {
-                                Label("Saved", systemImage: "checkmark")
-                            } else {
-                                Text("Download")
-                            }
+            GeometryReader { space in
+                let size = ShareCardImage.size
+                ShareCardImage(card: card)
+                    .scaleEffect(min(space.size.width / size.width, space.size.height / size.height))
+                    .frame(width: space.size.width, height: space.size.height)
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button(action: save) {
+                    Group {
+                        if isSaved {
+                            Label("Saved", systemImage: "checkmark")
+                        } else {
+                            Text("Download")
                         }
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.extraLarge)
-                    .disabled(isSaving || isSaved)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 8)
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
                 }
-                .background(ShareCardImage.surround)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } }
-                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.extraLarge)
+                .disabled(isSaving || isSaved)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 8)
+            }
+            .background(ShareCardImage.surround)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } }
+            }
         }
         .preferredColorScheme(.dark)
         .sensoryFeedback(.success, trigger: isSaved)
@@ -202,7 +202,7 @@ struct SharePreviewView: View {
     }
 
     private func save() {
-        guard let png = image.pngData() else { error = .couldntSave; return }
+        guard let png = card.image()?.pngData() else { error = .couldntSave; return }
         // 第一次會先問照片權限，回答前再按一次就會存成兩張。
         isSaving = true
         Task {

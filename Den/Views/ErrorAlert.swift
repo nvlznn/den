@@ -12,5 +12,4 @@ extension View {
 
 extension String {
     static var couldntSave: String { String(localized: "Couldn’t Save") }
-    static var couldntShare: String { String(localized: "Couldn’t Share") }
 }

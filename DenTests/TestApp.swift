@@ -136,6 +136,23 @@ extension UIWindow {
         .saveScreenshot(named: name)
     }
 
+    /// 畫面上某一點的顏色（RGBA，各 0–255）。
+    func color(at point: CGPoint) -> [UInt8] {
+        var pixel: [UInt8] = [0, 0, 0, 0]
+        let drawn = pixel.withUnsafeMutableBytes { bytes -> Bool in
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            // UIKit 的座標原點在左上角。
+            context.translateBy(x: -point.x, y: point.y + 1)
+            context.scaleBy(x: 1, y: -1)
+            UIGraphicsPushContext(context)
+            defer { UIGraphicsPopContext() }
+            return drawHierarchy(in: bounds, afterScreenUpdates: true)
+        }
+        return drawn ? pixel : []
+    }
+
     /// 畫面上有幾種顏色（縮小後算）。只有一種就是什麼都沒畫出來。
     var colorCount: Int {
         let size = CGSize(width: 60, height: 120)

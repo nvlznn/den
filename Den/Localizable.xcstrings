@@ -2753,16 +2753,6 @@
         }
       }
     },
-    "Couldn’t Share" : {
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法分享"
-          }
-        }
-      }
-    },
     "Download" : {
       "localizations" : {
         "zh-Hant" : {

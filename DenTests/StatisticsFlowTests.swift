@@ -52,6 +52,19 @@ struct StatisticsFlowTests {
         }
     }
 
+    /// 預覽直接放卡片本身（讀螢幕也念得到），不是先畫好的大張圖：先畫圖會讓按下分享卡一下。
+    @Test func sharingShowsTheCardItselfRightAway() async throws {
+        let app = try TestApp()
+        try await app.fill()
+        try await app.show(StatisticsView()) { window in
+            let screen = ScreenDriver(window)
+            try await screen.press("Share")
+            _ = try await screen.wait(for: "the preview") { screen.canPress("Download") ? true : nil }
+            #expect(screen.isShowing("DEN"))
+            #expect(screen.isShowing("TODAY"))
+        }
+    }
+
     /// 沒給照片權限：說存不了，還能再按 Download。
     @Test func aRefusedDownloadSaysSo() async throws {
         let app = try TestApp()

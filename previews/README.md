@@ -2,7 +2,7 @@
 
 所有給你檢查的圖片集中在這裡。
 
-- `app-store/overview.png`：七張 App Store 宣傳圖總覽。
+- `app-store/overview.png`：八張 App Store 宣傳圖總覽；`app-store/character-fit.png`：每隻角色放進每個位置的檢查圖。
 - `app-store/screenshots/`：1206 × 2622 px 正式尺寸 PNG，Widgets 排最後。
 
 - `characters.png`：所有角色與蛋的素材表。

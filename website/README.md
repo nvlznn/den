@@ -35,7 +35,7 @@
 - `privacy.html`：隱私權政策 + 支援（網址是 `/privacy`，`vercel.json` 的 `cleanUrls` 會拿掉 `.html`）
 - `vercel.json`：開啟 `cleanUrls`；舊的 `/privacy.html` 會自動轉址到 `/privacy`
 - `assets/config.js`：App Store 網址、支援信箱
-- `assets/sprites.js`：全部角色的像素圖，由 `Den/Pet/PetSprites.swift` 產生。改了角色之後跑 `scripts/website-sprites`；沒更新的話測試（`WebsiteSpritesTests`）會失敗
+- `assets/sprites.js`：全部角色的像素圖，由 `Den/Pet/PetSprites.swift` 產生。改了角色之後跑 `scripts/sprite-snapshots`；沒更新的話測試（`SpriteSnapshotsTests`）會失敗
 - `assets/site.js`：LCD 繪製、寵物動畫、角色牆（照 `sprites.js` 的順序列出每一隻）、套用設定
 - `assets/style.css`：樣式，跟著系統的淺色／深色模式切換
 - `assets/screens/`：App 截圖（603×1311，用 `ScreensOpenTests` 的示範資料截圖再縮成一半）與 `08-widgets.svg` widget 預覽素材

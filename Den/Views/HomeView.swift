@@ -165,6 +165,9 @@ struct HomeView: View {
                 }
             }
         }
+        // 專注中沒有卡片，整個畫面用跟上下兩條一樣的底色，不會中間一段灰。
+        .scrollContentBackground(timer.isRunning ? .hidden : .automatic)
+        .background(Color(.systemBackground))
     }
 
     @ViewBuilder

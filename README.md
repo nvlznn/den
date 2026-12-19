@@ -64,7 +64,7 @@ Requires the newest Xcode and an iPhone simulator.
 | `scripts/check` | Layer rules, lints, the whole test suite and coverage floors. Done means this passes. |
 | `scripts/check-mac` | Runs the tests on the Mac ("Designed for iPad") and records the result on the commit. |
 | `scripts/merge` | Run on a branch tip: runs GitHub CI and the Mac tests, then fast-forwards `main` only if both pass. |
-| `scripts/website-sprites` | Regenerates the website's character sprites from `Den/Pet/PetSprites.swift`. |
+| `scripts/sprite-snapshots` | Regenerates the character sprites the website and the App Store pictures use, from `Den/Pet`. |
 
 Tests use in-memory fakes for every port, so they never touch iCloud, StoreKit or Photos. `ScreensOpenTests` opens every screen with empty, demo and extreme data and saves screenshots to `screenshots/`.
 

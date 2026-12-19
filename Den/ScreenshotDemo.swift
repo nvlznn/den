@@ -9,7 +9,7 @@ import SwiftData
 enum ScreenshotDemo {
     static var isOn: Bool { ProcessInfo.processInfo.arguments.contains("-screenshotDemo") }
 
-    /// 跳過新手導覽、評分視窗和各種一次性的提示；用正計時，開始專注時不會跳通知權限。
+    /// 跳過新手導覽、評分視窗、紅點和各種一次性的提示；用正計時，開始專注時不會跳通知權限。
     static func prepareDefaults() {
         let defaults = UserDefaults.standard
         defaults.set(false, forKey: "onboardingGuidePending")
@@ -18,6 +18,9 @@ enum ScreenshotDemo {
         defaults.set(TimerMode.unlimitedMinutes, forKey: "focusMinutes")
         defaults.set("raymii", forKey: "characterID")
         defaults.set(LiveActivityAppearance.glass, forKey: LiveActivityAppearance.key)
+        // 免費蛋的門檻都算看過：截圖上不要有紅點。
+        defaults.set(Int.max, forKey: "seenFriendEggs")
+        defaults.set(Int.max, forKey: "seenLevelEggs")
     }
 
     static let tags = ["Study", "Reading", "Deep Work", "Writing", "Languages", "Creative"]
@@ -73,8 +76,8 @@ enum ScreenshotDemo {
             person("f5", "jason_wu", "Jason", "nova", today: 4.4, week: 18, level: 15),
             person("f6", "yuki", "Yuki", "mushii", today: 0.7, week: 5, level: 3),
         ]
-        let requests = [person("r1", "sam_k", "Sam", "suckii", today: 1.5, week: 6, level: 4)]
-        social.startPreview(me: me, friends: friends, requests: requests)
+        // 不放邀請：截圖的分頁上不要有紅色數字。
+        social.startPreview(me: me, friends: friends, requests: [])
         rooms.startPreview()
     }
 }

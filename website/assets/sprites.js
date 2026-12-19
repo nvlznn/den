@@ -1,4 +1,4 @@
-// 由 DenTests/WebsiteSpritesTests.swift 從 Den/Pet/PetSprites.swift 產生，不要手改：跑 scripts/website-sprites。
+// 由 DenTests/SpriteSnapshotsTests.swift 從 Den/Pet/PetSprites.swift 產生，不要手改：跑 scripts/sprite-snapshots。
 window.DEN_SPRITES = {
   "fangfang": {
     "blink" : [
