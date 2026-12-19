@@ -12,4 +12,4 @@
 
 依照你的要求，這次沒有重新截圖。Guide 沿用既有截圖，底部的頁數圓點仍是當時的四頁；目前程式已改為三頁。
 
-網站用的 app 截圖在 `website/assets/screens/`。
+網站和 repo README 用的 App Store 宣傳圖（一半大小）在 `website/assets/screens/`，由 `swift previews/app-store/source/render.swift` 產生。

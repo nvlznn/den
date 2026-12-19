@@ -11,6 +11,7 @@ func fail(_ message: String) -> Never {
 
 let source = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
 let output = source.deletingLastPathComponent()
+let website = output.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("website/assets/screens")
 
 struct Sprite: Decodable {
     let id: String
@@ -263,14 +264,16 @@ func picture(_ file: String, _ palette: Palette, _ body: () -> Void) {
     NSGraphicsContext.restoreGraphicsState()
     check(file)
     save(bitmap, to: output.appendingPathComponent("screenshots/\(file).png"))
+    save(bitmap, to: website.appendingPathComponent("\(file).png"), dividedBy: 2)
 }
 
-/// 存成不含 alpha 的 RGB PNG（App Store 要的格式）。
-func save(_ bitmap: NSBitmapImageRep, to url: URL) {
+/// 存成不含 alpha 的 RGB PNG（App Store 要的格式）。網站和 README 用一半大小的同一張圖。
+func save(_ bitmap: NSBitmapImageRep, to url: URL, dividedBy divisor: Int = 1) {
     guard let image = bitmap.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB),
-          let rgb = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { fail("cannot flatten \(url.lastPathComponent)") }
-    rgb.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+          let rgb = CGContext(data: nil, width: image.width / divisor, height: image.height / divisor, bitsPerComponent: 8, bytesPerRow: 0,
+                              space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { fail("cannot flatten \(url.lastPathComponent)") }
+    rgb.interpolationQuality = .high
+    rgb.draw(image, in: CGRect(x: 0, y: 0, width: image.width / divisor, height: image.height / divisor))
     guard let flat = rgb.makeImage(), let png = NSBitmapImageRep(cgImage: flat).representation(using: .png, properties: [:]) else {
         fail("cannot encode \(url.lastPathComponent)")
     }
@@ -279,9 +282,13 @@ func save(_ bitmap: NSBitmapImageRep, to url: URL) {
 
 // MARK: - 八張圖
 
-try? FileManager.default.removeItem(at: output.appendingPathComponent("screenshots"))
-do { try FileManager.default.createDirectory(at: output.appendingPathComponent("screenshots"), withIntermediateDirectories: true) } catch {
-    fail("cannot make screenshots/: \(error)")
+for folder in [output.appendingPathComponent("screenshots"), website] {
+    do {
+        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    } catch {
+        fail("cannot empty \(folder.path): \(error)")
+    }
 }
 
 picture("01-focus-with-a-friend", sage) {

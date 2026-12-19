@@ -38,4 +38,4 @@
 - `assets/sprites.js`：全部角色的像素圖，由 `Den/Pet/PetSprites.swift` 產生。改了角色之後跑 `scripts/sprite-snapshots`；沒更新的話測試（`SpriteSnapshotsTests`）會失敗
 - `assets/site.js`：LCD 繪製、寵物動畫、角色牆（照 `sprites.js` 的順序列出每一隻）、套用設定
 - `assets/style.css`：樣式，跟著系統的淺色／深色模式切換
-- `assets/screens/`：App 截圖（603×1311，用 `ScreensOpenTests` 的示範資料截圖再縮成一半）與 `08-widgets.svg` widget 預覽素材
+- `assets/screens/`：App Store 宣傳圖的一半大小（603×1311），網站和 repo README 共用。由 `swift previews/app-store/source/render.swift` 跟 App Store 的八張一起產生，不要手改

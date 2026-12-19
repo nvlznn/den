@@ -7,8 +7,6 @@
 <p align="center">
   A calm focus timer for iPhone. A tiny pixel friend keeps you company on a retro LCD screen.
   <br>
-  <a href="https://apps.apple.com/app/id6819673877"><strong>App Store</strong></a>
-  ·
   <a href="https://den.noky.dev/">Website</a>
   ·
   <a href="https://den.noky.dev/privacy">Privacy</a>
@@ -17,11 +15,21 @@
 </p>
 
 <p align="center">
-  <img src="website/assets/screens/01-focus.png" width="180" alt="Focus screen with the pixel friend and a level progress bar">
-  <img src="website/assets/screens/03-hatch.png" width="180" alt="An egg hatching into a new character">
-  <img src="website/assets/screens/05-statistics.png" width="180" alt="Monthly focus calendar in Statistics">
-  <img src="website/assets/screens/06-room.png" width="180" alt="Two friends focusing together in a study room">
-  <img src="website/assets/screens/07-share.png" width="180" alt="Share image preview with a Download button">
+  <a href="https://apps.apple.com/app/id6819673877"><img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us" height="48" alt="Download on the App Store"></a>
+</p>
+
+<p align="center">
+  <img src="website/assets/screens/01-focus-with-a-friend.png" width="200" alt="Focus with a friend">
+  <img src="website/assets/screens/02-hatch-a-surprise.png" width="200" alt="Hatch a surprise">
+  <img src="website/assets/screens/03-stopwatch-or-countdown.png" width="200" alt="Stopwatch or countdown">
+  <img src="website/assets/screens/04-study-rooms.png" width="200" alt="Study rooms">
+</p>
+
+<p align="center">
+  <img src="website/assets/screens/05-collect-17-friends.png" width="200" alt="Collect 17 friends">
+  <img src="website/assets/screens/06-your-focus-at-a-glance.png" width="200" alt="Your focus at a glance">
+  <img src="website/assets/screens/07-share-your-day.png" width="200" alt="Share your day">
+  <img src="website/assets/screens/08-widgets.png" width="200" alt="Home Screen widgets">
 </p>
 
 ## Features

@@ -1,6 +1,7 @@
 # App Store 截圖
 
 - `screenshots/`：上傳到 App Store Connect **App Screenshots** 的八張，依檔名 01–08 排序。每張 **1206 × 2622 px、RGB、不含 alpha**（iPhone 6.1" / 6.3"）。這組是靜態截圖，不是影片 App Preview。
+- 同時輸出一半大小的同一組到 `website/assets/screens/`，給網站和 repo README 用。
 - `overview.png`：八張的總覽，僅供檢查，不上傳。
 - `character-fit.png`：每個放角色的位置都放進全部角色（可以放蛋的地方也放兩顆蛋），看有沒有跑版，不上傳。
 - 順序：一起專注 → 孵蛋 → 正計時或倒數 → 讀書房間 → 收集 17 隻 → 統計 → 分享 → Widgets。
