@@ -1,28 +1,81 @@
-# Den - Focus Timer
+<p align="center">
+  <img src="website/assets/icon.png" width="96" height="96" alt="Den app icon">
+</p>
 
-Privacy Policy and Support
+<h1 align="center">Den — Focus Timer</h1>
 
-Last updated: October 2026
+<p align="center">
+  A calm focus timer for iPhone. A tiny pixel friend keeps you company on a retro LCD screen.
+  <br>
+  <a href="https://apps.apple.com/app/id6819673877"><strong>App Store</strong></a>
+  ·
+  <a href="https://den.noky.dev/">Website</a>
+  ·
+  <a href="https://den.noky.dev/privacy">Privacy</a>
+  ·
+  <a href="https://github.com/nvlznn/den/releases">Releases</a>
+</p>
 
-Privacy
-Den has no advertising or third-party analytics. It uses Apple iCloud for private sync and a public community focus total, and Apple StoreKit for optional character egg purchases.
+<p align="center">
+  <img src="website/assets/screens/01-focus.png" width="180" alt="Focus screen with the pixel friend and a level progress bar">
+  <img src="website/assets/screens/03-hatch.png" width="180" alt="An egg hatching into a new character">
+  <img src="website/assets/screens/05-statistics.png" width="180" alt="Monthly focus calendar in Statistics">
+  <img src="website/assets/screens/06-room.png" width="180" alt="Two friends focusing together in a study room">
+  <img src="website/assets/screens/07-share.png" width="180" alt="Share image preview with a Download button">
+</p>
 
-Your focus records, tags, egg choices and character progress are stored on your device. If you are signed in to iCloud, they are also stored in your own private iCloud database so they can sync across your devices and be restored after you reinstall the app. This data is accessible only to you through your Apple ID. The developer cannot see it.
+## Features
 
-Community focus total
-Only real timed sessions count. When signed in to iCloud, Den contributes each session’s original duration and an opaque record identifier to a public CloudKit database. These contributions can be read by the developer and other app users. CloudKit also maintains standard metadata such as a pseudonymous creator identifier and upload time. Tags, characters and focus start times are not uploaded to the public database. Manual records are excluded. Editing or deleting a private record does not remove time already contributed. Offline contributions are retried later.
+- **Stopwatch or countdown.** Start a session in one tap. Pause anytime, and the Live Activity keeps time on the Lock Screen.
+- **Hatch eggs, collect friends.** Every 5 hours of focus is a level. Eggs hatch on a level-up into one of 17 pixel characters.
+- **Focus with friends.** Add friends by ID or QR code, see their day and week, and focus together in study rooms.
+- **Share your focus.** Turn any day, week or month, a hatch or a level-up into a 9:16 image and save it to Photos.
+- **Statistics and records.** A calendar heatmap for each day, week and month, plus focus time by tag and an editable record list.
+- **Widgets and iCloud sync.** Home and Lock Screen widgets. Records sync privately across your devices.
+- **No streaks, no pressure.** No sign-up, no ads, no tracking.
 
-Purchases
-Apple processes optional egg purchases. Den verifies repeatable New Egg purchases and saves the delivered characters and purchase receipts in its private iCloud data. Den does not receive payment card details.
+## Privacy
 
-Notifications
-The app sends one kind of notification only: a local notification when a countdown timer that you started finishes. Notification scheduling takes place on your device.
+Focus records, tags and characters stay on the device and in your own private iCloud database. Friends, study rooms and the community focus total use Apple's public CloudKit database; the policy lists exactly what each one shares. Den has no ads and no third-party analytics. Read the full policy at [den.noky.dev/privacy](https://den.noky.dev/privacy).
 
-Changes
-If this policy changes, the updated version will be posted on this page.
+## Built with
 
-Support
-Questions or problems? Email: nxzvnn@gmail.com
+SwiftUI · SwiftData · CloudKit · StoreKit 2 · ActivityKit · WidgetKit · Swift 6 strict concurrency · iOS 17+
 
-Development
-See [Apple service setup](docs/apple-services-setup.md) for StoreKit products and CloudKit schema requirements. See the [character sheet](previews/characters.png) for all character and egg frames. The editable pixel source is `Den/Pet/PetSprites.swift`.
+### Architecture
+
+Dependencies point inward only. `scripts/check` enforces this, along with the other project rules.
+
+| Layer | Folder | Holds |
+| --- | --- | --- |
+| Domain | `Den/Core` | Pure rules: timer, levels, statistics, day boundaries, characters, friends and rooms. Foundation and Observation only. |
+| Data | `Den/Models` | SwiftData models. |
+| Application | `Den/Application` | One use case or store per file. It reaches the outside world only through the ports it owns. |
+| Adapters | `Den/Views`, `Den/Pet`, `Den/System`, `Den/Social`, `Den/Community`, `Den/Purchases`, `Den/LiveActivity`, `Den/Widget` | SwiftUI screens, widget snapshots and the CloudKit, StoreKit, Photos and notification implementations of the ports. |
+| Extension | `DenLiveActivity` | The Home Screen widget and the Live Activity. |
+| Composition root | `Den/DenApp.swift` | The only place that builds the concrete implementations and wires them together. |
+
+## Development
+
+Requires the newest Xcode and an iPhone simulator.
+
+| Command | What it does |
+| --- | --- |
+| `scripts/check` | Layer rules, lints, the whole test suite and coverage floors. Done means this passes. |
+| `scripts/check-mac` | Runs the tests on the Mac ("Designed for iPad") and records the result on the commit. |
+| `scripts/merge` | Run on a branch tip: runs GitHub CI and the Mac tests, then fast-forwards `main` only if both pass. |
+| `scripts/website-sprites` | Regenerates the website's character sprites from `Den/Pet/PetSprites.swift`. |
+
+Tests use in-memory fakes for every port, so they never touch iCloud, StoreKit or Photos. `ScreensOpenTests` opens every screen with empty, demo and extreme data and saves screenshots to `screenshots/`.
+
+### More
+
+- [Apple service setup](docs/apple-services-setup.md): StoreKit products, CloudKit schema and the Production deploy.
+- [Website](website/README.md): the static site at den.noky.dev.
+- [Character sheet](previews/characters.png): every character and egg frame. The pixel source is `Den/Pet/PetSprites.swift`.
+
+## Support
+
+Questions or problems: [support@noky.dev](mailto:support@noky.dev)
+
+© 2026 Noky. All rights reserved.

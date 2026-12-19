@@ -88,20 +88,10 @@ check_smooth_changes() {
   [ -z "$missing" ] || fail "Lists must choose how they change: add .smoothChanges(of:) or .instantChanges() (see Den/Views/SmoothChanges.swift) in:$missing"
 }
 
-# 最新版 iOS 上的 iPhone。真 StoreKit 的測試只在 iOS 27 以上跑（iOS 26.3–26.5 的 SKTestSession 壞了，FB22237318）。
-newest_iphone() {
-  xcrun simctl list devices available -j \
-    | jq -er '[.devices | to_entries[] | select(.key | test("iOS"))
-               | (.key | capture("iOS-(?<v>[0-9-]+)").v | split("-") | map(tonumber)) as $version
-               | .value[] | select(.name | startswith("iPhone")) | {udid, $version}]
-              | (map(.version) | max) as $newest
-              | first(.[] | select(.version == $newest)) | .udid'
-}
-
 # 測試時 app 不開畫面、不連 iCloud（見 DenApp.isHostingTests），所以不用簽名。
 run_tests() {
   local simulator already_booted status=0
-  simulator=$(newest_iphone) || fail "No iPhone simulator available"
+  simulator=$(scripts/newest-iphone) || fail "No iPhone simulator available"
   already_booted=$(xcrun simctl list devices booted | grep "$simulator" || true)
   mkdir -p build
   rm -rf build/TestResults.xcresult screenshots

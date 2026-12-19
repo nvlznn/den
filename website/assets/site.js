@@ -139,9 +139,9 @@
 
   const heroCanvas = document.querySelector("[data-hero-lcd]");
   const heroName = document.querySelector("[data-hero-name]");
-  const order = ["fangfang", "doudou", "mochi", "drop", "cloud", "orb"].filter((id) => sprites[id]);
-  // 示範用的等級，讓人看出每一隻各自成長。
-  const demoLevels = { fangfang: 3, doudou: 1, mochi: 2, drop: 0, cloud: 5, orb: 4 };
+  const order = Object.keys(sprites);
+  // 等級是玩家的，所有角色共用，所以輪到哪一隻都一樣。
+  const demoLevel = 12;
 
   if (heroCanvas && order.length) {
     const lcd = new LCD(heroCanvas, 36, 30);
@@ -173,13 +173,34 @@
       const id = order[index];
       const frame = petFrame(sprites[id], now, happySince);
       lcd.draw([
-        { pixels: renderText(`Lv ${demoLevels[id] ?? 0}`), x: 2, y: 2 },
+        { pixels: renderText(`Lv ${demoLevel}`), x: 2, y: 2 },
         { pixels: frame.pixels, x: 10, y: 11 + frame.dy },
       ]);
     });
   }
 
-  // ---------- 角色牆 ----------
+  // ---------- 角色牆：sprites.js 裡的每一隻 ----------
+
+  document.querySelectorAll("[data-characters]").forEach((wall) => {
+    for (const [id, character] of Object.entries(sprites)) {
+      const figure = document.createElement("figure");
+      figure.className = "character";
+      const tile = document.createElement("div");
+      tile.className = "lcd";
+      tile.tabIndex = 0;
+      tile.setAttribute("role", "img");
+      tile.setAttribute("aria-label", character.name);
+      const canvas = document.createElement("canvas");
+      canvas.dataset.character = id;
+      canvas.width = 200;
+      canvas.height = 200;
+      const caption = document.createElement("figcaption");
+      caption.textContent = character.name;
+      tile.append(canvas);
+      figure.append(tile, caption);
+      wall.append(figure);
+    }
+  });
 
   document.querySelectorAll("[data-character]").forEach((canvas) => {
     const character = sprites[canvas.dataset.character];

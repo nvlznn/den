@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# 改了 Den/Pet/PetSprites.swift 之後跑：重新產生網站的角色圖 website/assets/sprites.js。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+simulator=$(scripts/newest-iphone)
+TEST_RUNNER_DEN_UPDATE_WEBSITE=1 xcodebuild test -project Den.xcodeproj -scheme Den \
+  -destination "id=$simulator" -only-testing:DenTests/WebsiteSpritesTests -quiet
+git status --short website/assets/sprites.js

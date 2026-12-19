@@ -298,16 +298,14 @@ section { scroll-margin-top: 72px; }
 /* Characters */
 
 .characters {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 16px;
-  grid-template-columns: repeat(3, 1fr);
-}
-
-@media (min-width: 880px) {
-  .characters { grid-template-columns: repeat(6, 1fr); }
 }
 
 .character {
+  flex: 0 0 calc((100% - 32px) / 3);
   margin: 0;
   text-align: center;
 }
@@ -322,6 +320,10 @@ section { scroll-margin-top: 72px; }
 .character figcaption {
   margin-top: 10px;
   font-weight: 600;
+}
+
+@media (min-width: 880px) {
+  .character { flex-basis: calc((100% - 80px) / 6); }
 }
 
 /* Screens */
