@@ -32,9 +32,9 @@ Debug build 用 `-screenshotDemo` 啟動會進入示範模式（`Den/ScreenshotD
 | `focus` | `pingu` | Focus 首頁 |
 | `focusing` | `poopy` | 按 Start 約 20 秒後 |
 | `room-focus` | `raymii` | 專注中在計時數字處往左滑（房間裡兔子、Pingu、便便同框） |
-| `characters` | `poopy` | 點 Character 那一列的右邊 |
 | `friends` | 任一 | Friends 分頁 |
-| `statistics` | 任一 | Statistics 分頁（Day） |
+| `statistics` | 任一 | Statistics 分頁 → Week |
+| `statistics-tags` | 任一 | Statistics 分頁 → Month，往下捲到 Tags 圓餅圖 |
 | `share` | `pingu` | Statistics 右上角的分享 |
 | `hatch` | 任一 | Settings → Preview → Hatch（固定是兔子） |
 

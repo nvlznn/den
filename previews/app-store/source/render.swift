@@ -243,21 +243,6 @@ func heading(_ title: String, _ subtitle: String, top: CGFloat = 70) -> NSRect {
     return area
 }
 
-/// 分享預覽截圖裡的卡片位置：找畫面正中間那條線上 LCD 綠色的範圍。
-func cardRect(in image: NSImage) -> NSRect {
-    guard let bitmap = image.representations.first as? NSBitmapImageRep else { fail("share.png is not a bitmap") }
-    func isLCD(_ x: Int, _ y: Int) -> Bool {
-        guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
-        return color.greenComponent > color.redComponent + 0.04 && color.greenComponent > color.blueComponent + 0.1 && color.greenComponent > 0.5
-    }
-    let midX = bitmap.pixelsWide / 2, midY = bitmap.pixelsHigh / 2
-    let ys = (0..<bitmap.pixelsHigh).filter { isLCD(midX, $0) }
-    let xs = (0..<bitmap.pixelsWide).filter { isLCD($0, midY) }
-    guard let top = ys.first, let bottom = ys.last, let left = xs.first, let right = xs.last else { fail("no share card found in share.png") }
-    let unit = image.size.width / CGFloat(bitmap.pixelsWide)
-    return NSRect(x: CGFloat(left) * unit, y: CGFloat(top) * unit, width: CGFloat(right - left + 1) * unit, height: CGFloat(bottom - top + 1) * unit)
-}
-
 // MARK: - 一張圖
 
 func picture(_ file: String, _ palette: Palette, _ body: () -> Void) {
@@ -333,73 +318,67 @@ picture("04-study-rooms", lavender) {
 
 picture("05-collect-17-friends", peach) {
     heading("17 friends\nto collect.", "Who will hatch next?")
-    phone("characters", center: CGPoint(x: 301, y: 700), width: 360)
-    let tileSize = NSSize(width: 108, height: 128)
+    // 一排三個、一排四個交錯，每排都置中。
+    let tileSize = NSSize(width: 136, height: 160)
+    let gap: CGFloat = 8
     var positions: [CGPoint] = []
-    for row in 0..<6 {
-        positions.append(CGPoint(x: 14, y: 312 + CGFloat(row) * 136))
-        positions.append(CGPoint(x: width - 14 - tileSize.width, y: 312 + CGFloat(row) * 136))
+    for (row, count) in [3, 4, 3, 4, 3].enumerated() {
+        let rowWidth = CGFloat(count) * tileSize.width + CGFloat(count - 1) * gap
+        for column in 0..<count {
+            positions.append(CGPoint(x: (width - rowWidth) / 2 + CGFloat(column) * (tileSize.width + gap), y: 318 + CGFloat(row) * 172))
+        }
     }
-    for column in 0..<5 { positions.append(CGPoint(x: 11.5 + CGFloat(column) * 118, y: 1146)) }
     if positions.count != characters.count { fail("05: \(positions.count) tiles for \(characters.count) characters") }
     for (character, origin) in zip(characters, positions) {
-        tile(character.id, NSRect(origin: origin, size: tileSize), cell: 5, name: true)
+        tile(character.id, NSRect(origin: origin, size: tileSize), cell: 6, name: true)
     }
+    sparkle(CGPoint(x: 44, y: 400), 7)
+    sparkle(CGPoint(x: 560, y: 1240), 7)
 }
 
 picture("06-your-focus-at-a-glance", rose) {
-    heading("Your focus,\nat a glance.", "Day, week and month calendars.")
-    phone("statistics", center: CGPoint(x: 290, y: 860), width: 370, angle: -4)
-    sticker("chikko", center: CGPoint(x: 512, y: 1150), cell: 6)
-    sparkle(CGPoint(x: 70, y: 420), 7)
+    heading("Your focus,\nat a glance.", "Calendars, charts and tags.")
+    phone("statistics", center: CGPoint(x: 190, y: 880), width: 290, angle: -6)
+    phone("statistics-tags", center: CGPoint(x: 410, y: 760), width: 300, angle: 5)
+    sticker("chikko", center: CGPoint(x: 84, y: 1200), cell: 6)
+    sparkle(CGPoint(x: 560, y: 1210), 7)
 }
 
 picture("07-share-your-day", paleSage) {
     heading("Share your\nday, week or month.", "A 9:16 card, saved to Photos.")
-    let shot = screenshot("share")
-    phone("share", center: CGPoint(x: 172, y: 880), width: 290, angle: -6)
-    // 卡片從預覽截圖裁出來，放大疊在手機上。
-    let card = cardRect(in: shot)
-    let cardWidth: CGFloat = 270
-    let cardHeight = cardWidth * card.height / card.width
-    let target = NSRect(x: 318, y: 540, width: cardWidth, height: cardHeight)
-    rotated(around: CGPoint(x: target.midX, y: target.midY), by: 6) {
-        shadowed(blur: 26, drop: 16, alpha: 0.22) {
-            NSGraphicsContext.saveGraphicsState()
-            NSBezierPath(roundedRect: target, xRadius: 20, yRadius: 20).addClip()
-            shot.draw(in: target, from: card, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            NSGraphicsContext.restoreGraphicsState()
-        }
-    }
-    sticker("raymii", center: CGPoint(x: 520, y: 1170), cell: 6)
+    phone("share", center: CGPoint(x: 301, y: 850), width: 380, angle: -4)
+    sticker("raymii", center: CGPoint(x: 526, y: 1150), cell: 6)
+    sparkle(CGPoint(x: 64, y: 420), 7)
 }
 
 picture("08-widgets", mist) {
     heading("Little friends.\nRight here.", "Home Screen & Lock Screen widgets.")
     let dark = hex(0x252925), panel = hex(0x3A4337), soft = hex(0xB9C6A6)
-    shadowed { fill(NSRect(x: 42, y: 330, width: 519, height: 240), radius: 34, dark) }
-    tile("raymii", NSRect(x: 58, y: 346, width: 208, height: 208), cell: 10, name: false)
-    text("Lv 18", in: NSRect(x: 74, y: 356, width: 80, height: 22), size: 16, color: pixel, alignment: .left)
-    text("1 hr 35 min", in: NSRect(x: 288, y: 382, width: 253, height: 40), size: 32, color: cream, alignment: .left)
-    text("2 sessions", in: NSRect(x: 288, y: 430, width: 230, height: 26), size: 20, weight: .medium, color: soft, alignment: .left)
-    fill(NSRect(x: 290, y: 494, width: 237, height: 6), radius: 3, hex(0x474D43))
-    fill(NSRect(x: 290, y: 494, width: 180, height: 6), radius: 3, soft)
+    shadowed { fill(NSRect(x: 42, y: 340, width: 519, height: 240), radius: 34, dark) }
+    tile("raymii", NSRect(x: 58, y: 356, width: 208, height: 208), cell: 10, name: false)
+    text("Lv 18", in: NSRect(x: 74, y: 366, width: 80, height: 22), size: 16, color: pixel, alignment: .left)
+    text("1 hr 35 min", in: NSRect(x: 288, y: 392, width: 253, height: 40), size: 32, color: cream, alignment: .left)
+    text("2 sessions", in: NSRect(x: 288, y: 440, width: 230, height: 26), size: 20, weight: .medium, color: soft, alignment: .left)
+    fill(NSRect(x: 290, y: 504, width: 237, height: 6), radius: 3, hex(0x474D43))
+    fill(NSRect(x: 290, y: 504, width: 180, height: 6), radius: 3, soft)
 
-    shadowed { fill(NSRect(x: 42, y: 600, width: 247, height: 277), radius: 34, dark) }
-    tile("pingu", NSRect(x: 58, y: 616, width: 215, height: 182), cell: 9.5, name: false)
-    text("1 hr 35 min", in: NSRect(x: 58, y: 818, width: 215, height: 32), size: 24, color: cream)
-    shadowed { fill(NSRect(x: 314, y: 600, width: 247, height: 277), radius: 34, dark) }
-    tile("poopy", NSRect(x: 330, y: 616, width: 215, height: 182), cell: 9.5, name: false)
-    text("2 sessions", in: NSRect(x: 330, y: 818, width: 215, height: 32), size: 24, color: cream)
+    shadowed { fill(NSRect(x: 42, y: 614, width: 247, height: 277), radius: 34, dark) }
+    tile("pingu", NSRect(x: 58, y: 630, width: 215, height: 182), cell: 9.5, name: false)
+    text("1 hr 35 min", in: NSRect(x: 58, y: 832, width: 215, height: 32), size: 24, color: cream)
+    shadowed { fill(NSRect(x: 314, y: 614, width: 247, height: 277), radius: 34, dark) }
+    tile("poopy", NSRect(x: 330, y: 630, width: 215, height: 182), cell: 9.5, name: false)
+    text("2 sessions", in: NSRect(x: 330, y: 832, width: 215, height: 32), size: 24, color: cream)
 
-    text("9:41", in: NSRect(x: 65, y: 920, width: 473, height: 120), size: 104, weight: .semibold, color: ink)
-    shadowed { circle(CGPoint(x: 150, y: 1150), 70, panel) }
-    place("chikko", frame: "idle", in: NSRect(x: 110, y: 1090, width: 80, height: 76), cell: 4.2, color: cream)
-    text("1:35", in: NSRect(x: 100, y: 1166, width: 100, height: 28), size: 22, color: cream)
-    shadowed { fill(NSRect(x: 240, y: 1080, width: 300, height: 140), radius: 30, panel) }
-    place("mochi", frame: "idle", in: NSRect(x: 254, y: 1108, width: 84, height: 84), cell: 4.6, color: cream)
-    text("1 hr 35 min", in: NSRect(x: 350, y: 1112, width: 180, height: 30), size: 23, color: cream, alignment: .left)
-    text("2 sessions", in: NSRect(x: 350, y: 1150, width: 180, height: 24), size: 17, weight: .medium, color: soft, alignment: .left)
+    // 鎖定畫面的兩種。
+    shadowed { circle(CGPoint(x: 132, y: 1010), 78, panel) }
+    place("chikko", frame: "idle", in: NSRect(x: 88, y: 944, width: 88, height: 80), cell: 4.6, color: cream)
+    text("1:35", in: NSRect(x: 82, y: 1028, width: 100, height: 30), size: 24, color: cream)
+    shadowed { fill(NSRect(x: 236, y: 932, width: 325, height: 156), radius: 32, panel) }
+    place("mochi", frame: "idle", in: NSRect(x: 252, y: 962, width: 96, height: 96), cell: 5.2, color: cream)
+    text("1 hr 35 min", in: NSRect(x: 362, y: 970, width: 190, height: 34), size: 25, color: cream, alignment: .left)
+    text("2 sessions", in: NSRect(x: 362, y: 1012, width: 190, height: 26), size: 18, weight: .medium, color: soft, alignment: .left)
+    sparkle(CGPoint(x: 80, y: 1200), 7)
+    sparkle(CGPoint(x: 530, y: 1180), 6)
 }
 
 // MARK: - 給人看的檢查圖（不上傳）
