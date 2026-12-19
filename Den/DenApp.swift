@@ -21,6 +21,7 @@ struct DenApp: App {
     @State private var network = NetworkMonitor()
     @State private var notifications = NotificationSettings(
         subscriptions: CloudKitPushSubscriptions(containerID: cloudContainerID), permission: SystemNotificationPermission())
+    @State private var photos = PhotoExport(library: SystemPhotoLibrary())
     @State private var cloudSync: CloudSyncMonitor
     @State private var update = UpdateRequirement(
         current: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap(AppVersion.init), source: WebMinimumVersion(session: .shared))
@@ -71,6 +72,7 @@ struct DenApp: App {
                     .environment(rooms)
                     .environment(network)
                     .environment(notifications)
+                    .environment(photos)
                     .updateGate(update)
             }
         }

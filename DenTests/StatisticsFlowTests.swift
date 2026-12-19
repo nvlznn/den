@@ -2,7 +2,7 @@ import Testing
 import UIKit
 @testable import Den
 
-/// Statistics 的日、週、月都能分享；翻到過去會出現「Today」，按下去回到本期；過去的期間也能分享。
+/// Statistics 的日、週、月都能分享；翻到過去會出現「Today」，按下去回到本期；過去的期間也能存成圖片。
 @Suite(.serialized)
 @MainActor
 struct StatisticsFlowTests {
@@ -27,7 +27,44 @@ struct StatisticsFlowTests {
             _ = try await screen.wait(for: "back to today") { screen.isShowing("Today") ? nil : true }
             try await screen.press("Previous")
             try await screen.press("Share")
-            try await screen.waitForPresented(UIActivityViewController.self)
+            try await screen.press("Download")
+            _ = try await screen.wait(for: "the saved image") { screen.isShowing("Saved") ? true : nil }
+            let png = try #require(app.photoLibrary.saved.first)
+            let image = try #require(UIImage(data: png))
+            #expect(app.photoLibrary.saved.count == 1)
+            #expect(image.size.width * image.scale == 1080 && image.size.height * image.scale == 1920)
+        }
+    }
+
+    /// 權限詢問還沒回答時不能再按，不然會存成兩張。
+    @Test func downloadingTwiceSavesOnce() async throws {
+        let app = try TestApp()
+        try await app.fill()
+        app.photoLibrary.holds = true
+        try await app.show(StatisticsView()) { window in
+            let screen = ScreenDriver(window)
+            try await screen.press("Share")
+            try await screen.press("Download")
+            _ = try await screen.wait(for: "Download to wait") { screen.canPress("Download") ? nil : true }
+            app.photoLibrary.answer()
+            _ = try await screen.wait(for: "the saved image") { screen.isShowing("Saved") ? true : nil }
+            #expect(app.photoLibrary.saved.count == 1)
+        }
+    }
+
+    /// 沒給照片權限：說存不了，還能再按 Download。
+    @Test func aRefusedDownloadSaysSo() async throws {
+        let app = try TestApp()
+        try await app.fill()
+        app.photoLibrary.refuses = true
+        try await app.show(StatisticsView()) { window in
+            let screen = ScreenDriver(window)
+            try await screen.press("Share")
+            try await screen.press("Download")
+            try await screen.waitForAlert(String.couldntSave)
+            try await screen.press("OK")
+            #expect(screen.isShowing("Download"))
+            #expect(app.photoLibrary.saved.isEmpty)
         }
     }
 }

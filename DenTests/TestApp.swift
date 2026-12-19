@@ -24,6 +24,8 @@ final class TestApp {
     let subscriptions = FakePushSubscriptions()
     let permission = FakeNotificationPermission()
     private(set) lazy var notifications = NotificationSettings(subscriptions: subscriptions, permission: permission, defaults: defaults)
+    let photoLibrary = FakePhotoLibrary()
+    private(set) lazy var photos = PhotoExport(library: photoLibrary)
 
     init(me: FakePerson? = nil, container: ModelContainer? = nil) throws {
         self.me = me ?? FakePerson("myself", on: FakeSocialCloud())
@@ -101,6 +103,7 @@ final class TestApp {
             .environment(me.rooms)
             .environment(network)
             .environment(notifications)
+            .environment(photos)
             .modelContainer(container)
             .defaultAppStorage(defaults)
     }

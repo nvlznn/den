@@ -37,12 +37,14 @@ struct CarriedEnvironmentTests {
         @Environment(RoomStore.self) private var rooms: RoomStore?
         @Environment(NetworkMonitor.self) private var network: NetworkMonitor?
         @Environment(NotificationSettings.self) private var notifications: NotificationSettings?
+        @Environment(PhotoExport.self) private var photos: PhotoExport?
         @Environment(\.modelContext) private var modelContext
 
         var body: some View {
             let objects: [(String, AnyObject?)] = [
                 ("controller", controller), ("cloudSync", cloudSync), ("eggStore", eggStore), ("community", community),
                 ("social", social), ("rooms", rooms), ("network", network), ("notifications", notifications),
+                ("photos", photos),
             ]
             let _ = probe.missing = objects.filter { $0.1 == nil }.map(\.0)
             let _ = probe.container = modelContext.container
@@ -73,6 +75,7 @@ struct CarriedEnvironmentTests {
             .environment(person.rooms)
             .environment(NetworkMonitor())
             .environment(NotificationSettings(subscriptions: FakePushSubscriptions(), permission: FakeNotificationPermission()))
+            .environment(PhotoExport(library: FakePhotoLibrary()))
             .modelContainer(container))
         let carried = try #require(probe.carried)
 

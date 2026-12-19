@@ -36,7 +36,7 @@ struct ShareCardImage: View {
     private static let columns = 40
     private static var cell: CGFloat { screenSize.width / CGFloat(columns) }
     private static let spriteRow = 10
-    private static let surround = Color(red: 0.118, green: 0.133, blue: 0.110)
+    static let surround = Color(red: 0.118, green: 0.133, blue: 0.110)
 
     let card: ShareCard
 
@@ -130,7 +130,7 @@ struct ShareCardImage: View {
     }
 }
 
-/// 分享鍵：按下才畫圖，交給系統分享選單（裡面有「儲存影像」）。
+/// 分享鍵：按下才畫圖，打開整頁的預覽。
 struct ShareCardButton<Label: View>: View {
     let card: () -> ShareCard
     @ViewBuilder let label: () -> Label
@@ -144,10 +144,8 @@ struct ShareCardButton<Label: View>: View {
             label()
         }
         .accessibilityLabel("Share")
-        .appSheet(item: $shared) { shared in
-            ActivitySheet(image: shared.image)
-                .presentationDetents([.medium, .large])
-                .ignoresSafeArea()
+        .appFullScreenCover(item: $shared) { shared in
+            SharePreviewView(image: shared.image)
         }
         .errorAlert($error)
     }
@@ -158,12 +156,63 @@ private struct SharedImage: Identifiable {
     let image: UIImage
 }
 
-private struct ActivitySheet: UIViewControllerRepresentable {
+/// 分享圖片的整頁預覽，下面只有 Download（存進照片）。
+struct SharePreviewView: View {
     let image: UIImage
+    @Environment(PhotoExport.self) private var photos
+    @Environment(\.dismiss) private var dismiss
+    @State private var isSaving = false
+    @State private var isSaved = false
+    @State private var error: String?
 
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [image], applicationActivities: nil)
+    var body: some View {
+        NavigationStack {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityHidden(true)
+                .safeAreaInset(edge: .bottom) {
+                    Button(action: save) {
+                        Group {
+                            if isSaved {
+                                Label("Saved", systemImage: "checkmark")
+                            } else {
+                                Text("Download")
+                            }
+                        }
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.extraLarge)
+                    .disabled(isSaving || isSaved)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 8)
+                }
+                .background(ShareCardImage.surround)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } }
+                }
+        }
+        .preferredColorScheme(.dark)
+        .sensoryFeedback(.success, trigger: isSaved)
+        .errorAlert($error)
     }
 
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+    private func save() {
+        guard let png = image.pngData() else { error = .couldntSave; return }
+        // 第一次會先問照片權限，回答前再按一次就會存成兩張。
+        isSaving = true
+        Task {
+            do {
+                try await photos.save(png: png)
+                isSaved = true
+            } catch {
+                self.error = .couldntSave
+            }
+            isSaving = false
+        }
+    }
 }

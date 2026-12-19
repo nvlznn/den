@@ -92,19 +92,16 @@ struct ScreenDriver {
         _ = try await wait(for: "alert “\(title)”") { (top as? UIAlertController)?.title == title ? top : nil }
     }
 
-    /// 跳出來的畫面裡有這種系統畫面（例如分享選單）。
-    func waitForPresented<Controller: UIViewController>(_ type: Controller.Type) async throws {
-        func contains(_ controller: UIViewController) -> Bool {
-            controller is Controller || controller.children.contains(where: contains)
-        }
-        _ = try await wait(for: "\(Controller.self)") { contains(top) ? true : nil }
-    }
-
     var alertField: UITextField? { (top as? UIAlertController)?.textFields?.first }
 
     /// 那一項念給讀螢幕的人聽的值（例如紅點）。
     func value(of label: String) -> String? {
         elements(in: top.view).last { $0.accessibilityLabel == label }?.accessibilityValue
+    }
+
+    /// 有這顆按鈕，而且現在按得下去。
+    func canPress(_ label: String) -> Bool {
+        elements(in: top.view).contains { $0.accessibilityLabel == label && $0.accessibilityTraits.contains(.button) && !$0.accessibilityTraits.contains(.notEnabled) }
     }
 
     func isShowing(_ text: String) -> Bool {
