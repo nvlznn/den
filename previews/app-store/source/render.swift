@@ -352,33 +352,25 @@ picture("07-share-your-day", paleSage) {
 }
 
 picture("08-widgets", mist) {
-    heading("Little friends.\nRight here.", "Home Screen & Lock Screen widgets.")
-    let dark = hex(0x252925), panel = hex(0x3A4337), soft = hex(0xB9C6A6)
-    shadowed { fill(NSRect(x: 42, y: 340, width: 519, height: 240), radius: 34, dark) }
-    tile("raymii", NSRect(x: 58, y: 356, width: 208, height: 208), cell: 10, name: false)
-    text("Lv 18", in: NSRect(x: 74, y: 366, width: 80, height: 22), size: 16, color: pixel, alignment: .left)
-    text("1 hr 35 min", in: NSRect(x: 288, y: 392, width: 253, height: 40), size: 32, color: cream, alignment: .left)
-    text("2 sessions", in: NSRect(x: 288, y: 440, width: 230, height: 26), size: 20, weight: .medium, color: soft, alignment: .left)
-    fill(NSRect(x: 290, y: 504, width: 237, height: 6), radius: 3, hex(0x474D43))
-    fill(NSRect(x: 290, y: 504, width: 180, height: 6), radius: 3, soft)
+    heading("Little friends.\nRight here.", "Home Screen widgets.")
+    let dark = hex(0x252925), soft = hex(0xB9C6A6)
+    shadowed { fill(NSRect(x: 42, y: 490, width: 519, height: 240), radius: 34, dark) }
+    tile("raymii", NSRect(x: 58, y: 506, width: 208, height: 208), cell: 10, name: false)
+    text("Lv 18", in: NSRect(x: 74, y: 516, width: 80, height: 22), size: 16, color: pixel, alignment: .left)
+    text("1 hr 35 min", in: NSRect(x: 288, y: 542, width: 253, height: 40), size: 32, color: cream, alignment: .left)
+    text("2 sessions", in: NSRect(x: 288, y: 590, width: 230, height: 26), size: 20, weight: .medium, color: soft, alignment: .left)
+    fill(NSRect(x: 290, y: 654, width: 237, height: 6), radius: 3, hex(0x474D43))
+    fill(NSRect(x: 290, y: 654, width: 180, height: 6), radius: 3, soft)
 
-    shadowed { fill(NSRect(x: 42, y: 614, width: 247, height: 277), radius: 34, dark) }
-    tile("pingu", NSRect(x: 58, y: 630, width: 215, height: 182), cell: 9.5, name: false)
-    text("1 hr 35 min", in: NSRect(x: 58, y: 832, width: 215, height: 32), size: 24, color: cream)
-    shadowed { fill(NSRect(x: 314, y: 614, width: 247, height: 277), radius: 34, dark) }
-    tile("poopy", NSRect(x: 330, y: 630, width: 215, height: 182), cell: 9.5, name: false)
-    text("2 sessions", in: NSRect(x: 330, y: 832, width: 215, height: 32), size: 24, color: cream)
+    shadowed { fill(NSRect(x: 42, y: 764, width: 247, height: 277), radius: 34, dark) }
+    tile("pingu", NSRect(x: 58, y: 780, width: 215, height: 182), cell: 9.5, name: false)
+    text("1 hr 35 min", in: NSRect(x: 58, y: 982, width: 215, height: 32), size: 24, color: cream)
+    shadowed { fill(NSRect(x: 314, y: 764, width: 247, height: 277), radius: 34, dark) }
+    tile("poopy", NSRect(x: 330, y: 780, width: 215, height: 182), cell: 9.5, name: false)
+    text("2 sessions", in: NSRect(x: 330, y: 982, width: 215, height: 32), size: 24, color: cream)
 
-    // 鎖定畫面的兩種。
-    shadowed { circle(CGPoint(x: 132, y: 1010), 78, panel) }
-    place("chikko", frame: "idle", in: NSRect(x: 88, y: 944, width: 88, height: 80), cell: 4.6, color: cream)
-    text("1:35", in: NSRect(x: 82, y: 1028, width: 100, height: 30), size: 24, color: cream)
-    shadowed { fill(NSRect(x: 236, y: 932, width: 325, height: 156), radius: 32, panel) }
-    place("mochi", frame: "idle", in: NSRect(x: 252, y: 962, width: 96, height: 96), cell: 5.2, color: cream)
-    text("1 hr 35 min", in: NSRect(x: 362, y: 970, width: 190, height: 34), size: 25, color: cream, alignment: .left)
-    text("2 sessions", in: NSRect(x: 362, y: 1012, width: 190, height: 26), size: 18, weight: .medium, color: soft, alignment: .left)
-    sparkle(CGPoint(x: 80, y: 1200), 7)
-    sparkle(CGPoint(x: 530, y: 1180), 6)
+    sparkle(CGPoint(x: 70, y: 1170), 7)
+    sparkle(CGPoint(x: 540, y: 400), 6)
 }
 
 // MARK: - 給人看的檢查圖（不上傳）
